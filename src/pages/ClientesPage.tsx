@@ -1,51 +1,47 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   crearCliente,
-  listarCategorias,
+  editarCliente,
+  eliminarCliente,
   listarClientes,
   listarMedidasCliente,
-  listarMedidasPrenda,
-  listarPrendas,
-  registrarMedida,
-  type Categoria,
   type Cliente,
   type Medida,
-  type Prenda,
-  type PrendaMedida,
 } from "../api/clientes";
 import { extraerMensajeError } from "../api/errores";
 import Aviso from "../components/Aviso";
 import EncabezadoPagina from "../components/EncabezadoPagina";
 import IconoFC from "../components/IconoFC";
 
+/**
+ * Clientes de recepción y administración.
+ *
+ * Decisión de la cliente (01/12/2026): solo la costurera toma medidas (desde
+ * el pedido asignado, en la web o en la app). Aquí se consultan las tomas, y
+ * la recepcionista registra, corrige y elimina clientes.
+ */
 export default function ClientesPage() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [totalClientes, setTotalClientes] = useState(0);
   const [paginaClientes, setPaginaClientes] = useState(1);
-  const [categorias, setCategorias] = useState<Categoria[]>([]);
-  const [prendas, setPrendas] = useState<Prenda[]>([]);
-  const [requisitos, setRequisitos] = useState<PrendaMedida[]>([]);
   const [historial, setHistorial] = useState<Medida[]>([]);
   const [paginaHistorial, setPaginaHistorial] = useState(1);
   const [totalMedidas, setTotalMedidas] = useState(0);
   const [seleccionado, setSeleccionado] = useState<number | null>(null);
-  const [categoria, setCategoria] = useState("");
-  const [prenda, setPrenda] = useState("");
   const [busqueda, setBusqueda] = useState("");
-  const [valores, setValores] = useState<Record<string, string>>({});
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
   const [correo, setCorreo] = useState("");
+  const [edicion, setEdicion] = useState({
+    nombre: "",
+    telefono: "",
+    correo: "",
+  });
+  const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
+  const [guardando, setGuardando] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
-
-  const categoriaActual = categorias.find((item) => item.codigo === categoria);
-  const campos = useMemo(
-    () =>
-      categoria === "BEBE" ? (categoriaActual?.tipos_medida ?? []) : requisitos,
-    [categoria, categoriaActual, requisitos],
-  );
 
   async function cargarClientes(texto = busqueda, numeroPagina = 1) {
     const pagina = await listarClientes(texto, numeroPagina);
@@ -55,11 +51,10 @@ export default function ClientesPage() {
   }
 
   useEffect(() => {
-    Promise.all([listarClientes(), listarCategorias()])
-      .then(([lista, catalogo]) => {
+    listarClientes()
+      .then((lista) => {
         setClientes(lista.results);
         setTotalClientes(lista.count);
-        setCategorias(catalogo.results);
         setCargando(false);
       })
       .catch((e: unknown) => {
@@ -68,31 +63,17 @@ export default function ClientesPage() {
       });
   }, []);
 
-  useEffect(() => {
-    setPrendas([]);
-    setPrenda("");
-    setRequisitos([]);
-    setValores({});
-    if (!categoria || categoria === "BEBE") return;
-    listarPrendas(categoria)
-      .then((pagina) => setPrendas(pagina.results))
-      .catch((e: unknown) => setError(extraerMensajeError(e)));
-  }, [categoria]);
-
-  useEffect(() => {
-    setRequisitos([]);
-    setValores({});
-    if (!prenda) return;
-    listarMedidasPrenda(Number(prenda))
-      .then((pagina) => setRequisitos(pagina.results))
-      .catch((e: unknown) => setError(extraerMensajeError(e)));
-  }, [prenda]);
-
-  async function seleccionarCliente(id: number, pagina = 1) {
-    setSeleccionado(id);
+  async function seleccionarCliente(cliente: Cliente, pagina = 1) {
+    setSeleccionado(cliente.id);
+    setEdicion({
+      nombre: cliente.nombre,
+      telefono: cliente.telefono ?? "",
+      correo: cliente.correo ?? "",
+    });
+    setConfirmandoBorrado(false);
     setError(null);
     try {
-      const resultado = await listarMedidasCliente(id, pagina);
+      const resultado = await listarMedidasCliente(cliente.id, pagina);
       setHistorial(resultado.results);
       setTotalMedidas(resultado.count);
       setPaginaHistorial(pagina);
@@ -108,6 +89,7 @@ export default function ClientesPage() {
     try {
       const creado = await crearCliente({ nombre, telefono, correo });
       setClientes((actuales) => [creado, ...actuales]);
+      setTotalClientes((total) => total + 1);
       setNombre("");
       setTelefono("");
       setCorreo("");
@@ -117,43 +99,53 @@ export default function ClientesPage() {
     }
   }
 
-  async function guardarMedida(evento: React.FormEvent<HTMLFormElement>) {
+  async function guardarEdicion(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (!seleccionado) return;
     setError(null);
     setMensaje(null);
-    const incompletos = campos.filter(
-      (campo) =>
-        !("opcional" in campo && campo.opcional) &&
-        !valores[campo.codigo]?.trim(),
-    );
-    if (incompletos.length) {
-      setError("Completa todas las medidas obligatorias.");
-      return;
-    }
+    setGuardando(true);
     try {
-      const payload: Record<string, number> = {};
-      campos.forEach((campo) => {
-        const valor = valores[campo.codigo]?.trim();
-        if (valor) payload[campo.codigo] = Number(valor);
-      });
-      await registrarMedida(seleccionado, {
-        categoria,
-        prenda: prenda ? Number(prenda) : null,
-        valores_cm: payload,
-      });
-      await seleccionarCliente(seleccionado);
-      setValores({});
-      setMensaje("Toma de medidas guardada en el historial.");
+      const actualizado = await editarCliente(seleccionado, edicion);
+      setClientes((actuales) =>
+        actuales.map((item) =>
+          item.id === actualizado.id ? actualizado : item,
+        ),
+      );
+      setMensaje("Datos del cliente actualizados.");
     } catch (e) {
       setError(extraerMensajeError(e));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function confirmarEliminacion() {
+    if (!seleccionado) return;
+    setError(null);
+    setMensaje(null);
+    setGuardando(true);
+    try {
+      await eliminarCliente(seleccionado);
+      setClientes((actuales) =>
+        actuales.filter((item) => item.id !== seleccionado),
+      );
+      setTotalClientes((total) => Math.max(0, total - 1));
+      setSeleccionado(null);
+      setHistorial([]);
+      setMensaje("Cliente eliminado.");
+    } catch (e) {
+      setError(extraerMensajeError(e));
+    } finally {
+      setGuardando(false);
+      setConfirmandoBorrado(false);
     }
   }
 
   if (cargando)
     return (
       <main className="fc-page" aria-live="polite">
-        Cargando clientes y catálogo…
+        Cargando clientes…
       </main>
     );
 
@@ -166,7 +158,7 @@ export default function ClientesPage() {
       <EncabezadoPagina
         etiqueta="CLIENTES Y MEDIDAS"
         titulo="Clientes y medidas"
-        descripcion="Registra clientes nuevos y búscalos por nombre, teléfono o correo. El teléfono y el correo no se pueden repetir."
+        descripcion="Registra, corrige o elimina clientes y búscalos por nombre, teléfono o correo. Las medidas las toma la costurera desde el pedido asignado."
       />
       {error && (
         <Aviso tono="error" role="alert">
@@ -235,10 +227,10 @@ export default function ClientesPage() {
                         className="fc-chip-accion"
                         aria-pressed={seleccionado === cliente.id}
                         title={`${cliente.nombre} · ${cliente.telefono || cliente.correo}`}
-                        onClick={() => void seleccionarCliente(cliente.id)}
+                        onClick={() => void seleccionarCliente(cliente)}
                       >
                         <IconoFC nombre="aguja" size={14} />
-                        Ver medidas
+                        Ver ficha
                       </button>
                     </td>
                   </tr>
@@ -322,107 +314,110 @@ export default function ClientesPage() {
       </div>
       {seleccionado && (
         <div className="fc-grid-2" id="ficha-cliente">
-          <section className="fc-card" aria-labelledby="titulo-toma">
+          <section className="fc-card" aria-labelledby="titulo-datos-cliente">
             <div className="fc-card__titulo">
-              <IconoFC nombre="aguja" size={20} />
-              <h2 id="titulo-toma">Nueva toma de medidas</h2>
+              <IconoFC nombre="equipo" size={20} />
+              <h2 id="titulo-datos-cliente">Datos del cliente</h2>
               {clienteActual && (
                 <span className="fc-card__meta">{clienteActual.nombre}</span>
               )}
             </div>
-            <form onSubmit={(e) => void guardarMedida(e)} className="fc-form">
+            <form onSubmit={(e) => void guardarEdicion(e)} className="fc-form">
+              <div>
+                <label className="form-label" htmlFor="editar-nombre">
+                  Nombre
+                </label>
+                <input
+                  id="editar-nombre"
+                  className="form-control"
+                  value={edicion.nombre}
+                  onChange={(e) =>
+                    setEdicion((actual) => ({
+                      ...actual,
+                      nombre: e.target.value,
+                    }))
+                  }
+                  required
+                  maxLength={200}
+                />
+              </div>
               <div className="fc-form__fila">
                 <div>
-                  <label className="form-label" htmlFor="categoria">
-                    Categoría
+                  <label className="form-label" htmlFor="editar-telefono">
+                    Teléfono
                   </label>
-                  <select
-                    id="categoria"
-                    className="form-select"
-                    value={categoria}
-                    onChange={(e) => setCategoria(e.target.value)}
-                    required
+                  <input
+                    id="editar-telefono"
+                    className="form-control"
+                    value={edicion.telefono}
+                    onChange={(e) =>
+                      setEdicion((actual) => ({
+                        ...actual,
+                        telefono: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="form-label" htmlFor="editar-correo">
+                    Correo
+                  </label>
+                  <input
+                    id="editar-correo"
+                    type="email"
+                    className="form-control"
+                    value={edicion.correo}
+                    onChange={(e) =>
+                      setEdicion((actual) => ({
+                        ...actual,
+                        correo: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+              <div className="fc-form__acciones">
+                <button className="btn btn-primary" disabled={guardando}>
+                  Guardar cambios
+                </button>
+                {!confirmandoBorrado ? (
+                  <button
+                    type="button"
+                    className="btn btn-outline-danger"
+                    disabled={guardando}
+                    onClick={() => setConfirmandoBorrado(true)}
                   >
-                    <option value="">Selecciona una categoría</option>
-                    {categorias.map((item) => (
-                      <option value={item.codigo} key={item.id}>
-                        {item.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {categoria && categoria !== "BEBE" && (
-                  <div>
-                    <label className="form-label" htmlFor="prenda">
-                      Prenda
-                    </label>
-                    <select
-                      id="prenda"
-                      className="form-select"
-                      value={prenda}
-                      onChange={(e) => setPrenda(e.target.value)}
-                      required
-                    >
-                      <option value="">Selecciona una prenda</option>
-                      {prendas.map((item) => (
-                        <option value={item.id} key={item.id}>
-                          {item.nombre}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+                    Eliminar cliente
+                  </button>
+                ) : null}
               </div>
-              {campos.length > 0 && (
-                <Aviso tono="neutro">
-                  Se muestran solo las medidas de la prenda elegida. Mide el
-                  cuerpo (no la prenda), en centímetros, con hasta un decimal y
-                  siempre mayor que 0.
-                </Aviso>
-              )}
-              <div className="fc-medidas">
-                {campos.map((campo) => (
-                  <div className="fc-medida" key={campo.codigo}>
-                    <div className="fc-medida__texto">
-                      <label className="form-label" htmlFor={campo.codigo}>
-                        {campo.nombre}
-                        {"opcional" in campo && campo.opcional
-                          ? " (opcional)"
-                          : ""}{" "}
-                        (cm)
-                      </label>
-                      <div className="form-text" id={`${campo.codigo}-ayuda`}>
-                        {campo.como_se_toma}
-                      </div>
-                    </div>
-                    <span className="fc-medida__campo">
-                      <input
-                        id={campo.codigo}
-                        type="number"
-                        min="0.1"
-                        step="0.1"
-                        inputMode="decimal"
-                        className="form-control"
-                        value={valores[campo.codigo] ?? ""}
-                        onChange={(e) =>
-                          setValores((actuales) => ({
-                            ...actuales,
-                            [campo.codigo]: e.target.value,
-                          }))
-                        }
-                        aria-describedby={`${campo.codigo}-ayuda`}
-                      />
-                      <span aria-hidden="true">cm</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-              {categoria && (categoria === "BEBE" || prenda) && (
-                <div className="fc-form__acciones">
-                  <button className="btn btn-primary">Guardar toma</button>
-                </div>
-              )}
             </form>
+            {confirmandoBorrado && (
+              <Aviso tono="error" role="alert">
+                <p className="mb-2">
+                  ¿Eliminar a {clienteActual?.nombre} y sus tomas de medidas? No
+                  se puede deshacer. Si tiene pedidos, el sistema no lo
+                  permitirá.
+                </p>
+                <div className="fc-form__acciones">
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    disabled={guardando}
+                    onClick={() => void confirmarEliminacion()}
+                  >
+                    Sí, eliminar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary"
+                    onClick={() => setConfirmandoBorrado(false)}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </Aviso>
+            )}
           </section>
           <section
             className="fc-card fc-card--lateral"
@@ -434,8 +429,8 @@ export default function ClientesPage() {
               <span className="fc-card__meta">{totalMedidas} tomas</span>
             </div>
             <p className="fc-ayuda">
-              Cada toma se guarda como un registro nuevo; las anteriores no se
-              sobrescriben.
+              Solo la costurera toma medidas, desde el pedido que tiene
+              asignado. Cada toma se guarda como un registro nuevo.
             </p>
             {historial.length === 0 ? (
               <p>No hay tomas registradas.</p>
@@ -451,7 +446,8 @@ export default function ClientesPage() {
                         {toma.categoria} · {toma.prenda ?? "Bebé"}
                       </strong>
                       <span>
-                        {new Date(toma.fecha).toLocaleDateString("es-EC")}
+                        {new Date(toma.fecha).toLocaleDateString("es-EC")} ·{" "}
+                        {toma.tomada_por}
                       </span>
                     </div>
                     <ul>
@@ -470,7 +466,11 @@ export default function ClientesPage() {
                     className="btn btn-outline-primary"
                     disabled={paginaHistorial <= 1}
                     onClick={() =>
-                      void seleccionarCliente(seleccionado, paginaHistorial - 1)
+                      clienteActual &&
+                      void seleccionarCliente(
+                        clienteActual,
+                        paginaHistorial - 1,
+                      )
                     }
                   >
                     Anterior
@@ -482,7 +482,11 @@ export default function ClientesPage() {
                     className="btn btn-outline-primary"
                     disabled={paginaHistorial >= Math.ceil(totalMedidas / 20)}
                     onClick={() =>
-                      void seleccionarCliente(seleccionado, paginaHistorial + 1)
+                      clienteActual &&
+                      void seleccionarCliente(
+                        clienteActual,
+                        paginaHistorial + 1,
+                      )
                     }
                   >
                     Siguiente
