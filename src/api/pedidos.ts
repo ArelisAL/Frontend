@@ -112,6 +112,15 @@ export interface OpcionTelaConsumo {
   nombre: string;
   color: string;
   metros_disponibles: string;
+  colores_disponibles: string[];
+  tiene_imagen: boolean;
+  imagen_actualizada_en: string | null;
+}
+
+/** GET /telas/{id}/imagen/ — foto de la tela como data URL (administradora y recepción). */
+export async function obtenerImagenTela(id: number): Promise<string> {
+  const { data } = await api.get<{ imagen: string }>(`/telas/${id}/imagen/`);
+  return data.imagen;
 }
 
 export interface UsoTelaPedido {
