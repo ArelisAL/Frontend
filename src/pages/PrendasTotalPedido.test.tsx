@@ -4,6 +4,7 @@ import PrendasTotalPedido from "./PrendasTotalPedido";
 import {
   agregarServicioPedido,
   cerrarTotalPedido,
+  editarServicioPedido,
   listarServiciosCotizables,
   listarServiciosPedido,
   type Pedido,
@@ -12,6 +13,7 @@ import {
 vi.mock("../api/pedidos", () => ({
   agregarServicioPedido: vi.fn(),
   cerrarTotalPedido: vi.fn(),
+  editarServicioPedido: vi.fn(),
   listarServiciosCotizables: vi.fn(),
   listarServiciosPedido: vi.fn(),
   quitarServicioPedido: vi.fn(),
@@ -96,8 +98,8 @@ describe("PrendasTotalPedido", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
     expect(
-      await screen.findByText(/Arreglo de basta · × 2/),
-    ).toBeInTheDocument();
+      await screen.findByLabelText("Cantidad de Arreglo de basta"),
+    ).toHaveValue(2);
     expect(screen.getAllByText("$10.00")).toHaveLength(2);
     expect(agregarServicioPedido).toHaveBeenCalledWith("FC-2045", 1, 2);
 
@@ -117,7 +119,7 @@ describe("PrendasTotalPedido", () => {
         onTotalCerrado={vi.fn()}
       />,
     );
-    await screen.findByText(/Arreglo de basta · × 2/);
+    await screen.findByLabelText("Cantidad de Arreglo de basta");
     expect(screen.queryByRole("button", { name: /Cerrar total/ })).toBeNull();
 
     rerender(
@@ -134,5 +136,32 @@ describe("PrendasTotalPedido", () => {
     expect(await screen.findByText(/Total cerrado/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Quitar/ })).toBeNull();
     expect(screen.queryByLabelText("Agregar prenda del catálogo")).toBeNull();
+    expect(screen.getByText(/Arreglo de basta · × 2/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Cantidad de Arreglo de basta")).toBeNull();
+  });
+
+  it("cambia la cantidad de una prenda mientras el total está abierto", async () => {
+    vi.mocked(listarServiciosPedido).mockResolvedValue([linea]);
+    vi.mocked(editarServicioPedido).mockResolvedValueOnce({
+      ...linea,
+      cantidad: 3,
+      subtotal: "15.00",
+    });
+    render(
+      <PrendasTotalPedido
+        pedido={pedido}
+        puedeCerrar
+        onTotalCerrado={vi.fn()}
+      />,
+    );
+    const campo = await screen.findByLabelText("Cantidad de Arreglo de basta");
+    fireEvent.change(campo, { target: { value: "3" } });
+    fireEvent.blur(campo);
+    await waitFor(() =>
+      expect(editarServicioPedido).toHaveBeenCalledWith("FC-2045", 7, {
+        cantidad: 3,
+      }),
+    );
+    expect(await screen.findAllByText("$15.00")).not.toHaveLength(0);
   });
 });

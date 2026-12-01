@@ -6,14 +6,21 @@ import {
   editarPedido,
   eliminarPedido,
   listarCosturerasDisponibles,
+  listarPrendasPedidos,
   type Pedido,
 } from "../api/pedidos";
+import { listarClientes } from "../api/clientes";
 
 vi.mock("../api/pedidos", () => ({
   asignarCosturera: vi.fn(),
   editarPedido: vi.fn(),
   eliminarPedido: vi.fn(),
   listarCosturerasDisponibles: vi.fn(),
+  listarPrendasPedidos: vi.fn(),
+}));
+
+vi.mock("../api/clientes", () => ({
+  listarClientes: vi.fn(),
 }));
 
 const base: Pedido = {
@@ -43,6 +50,34 @@ describe("AccionesPedidoRecepcion", () => {
     vi.mocked(listarCosturerasDisponibles).mockResolvedValue([
       { id: 9, nombre: "Costurera Ficticia" },
     ]);
+    vi.mocked(listarPrendasPedidos).mockResolvedValue({
+      count: 2,
+      next: null,
+      previous: null,
+      results: [
+        { id: 2, codigo: "faldas", nombre: "Falda", categoria: "MUJER" },
+        { id: 5, codigo: "camisas", nombre: "Camisa", categoria: "HOMBRE" },
+      ],
+    });
+    vi.mocked(listarClientes).mockResolvedValue({
+      count: 2,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: 3,
+          nombre: "Clienta Ficticia",
+          telefono: "0990000001",
+          correo: "",
+        },
+        {
+          id: 4,
+          nombre: "Otra Clienta Ficticia",
+          telefono: "0990000002",
+          correo: "",
+        },
+      ],
+    });
   });
 
   it("edita la fecha y la descripción", async () => {
@@ -68,12 +103,63 @@ describe("AccionesPedidoRecepcion", () => {
     expect(onActualizado).toHaveBeenCalledWith("Pedido actualizado.");
   });
 
-  it("asigna una costurera cuando el pedido no tiene", async () => {
+  it("en «Pendiente» cambia clienta, prenda y costurera", async () => {
+    vi.mocked(editarPedido).mockResolvedValue(base);
+    render(
+      <AccionesPedidoRecepcion
+        pedido={base}
+        onActualizado={vi.fn()}
+        onEliminado={vi.fn()}
+      />,
+    );
+    await screen.findByRole("option", { name: "Camisa" });
+    await screen.findByRole("option", { name: "Otra Clienta Ficticia" });
+    await screen.findByRole("option", { name: "Costurera Ficticia" });
+    fireEvent.change(screen.getByLabelText("Prenda"), {
+      target: { value: "5" },
+    });
+    fireEvent.change(screen.getByLabelText("Clienta"), {
+      target: { value: "4" },
+    });
+    fireEvent.change(screen.getByLabelText("Costurera"), {
+      target: { value: "9" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() =>
+      expect(editarPedido).toHaveBeenCalledWith("FC-0101", {
+        fecha_entrega: "2099-12-02",
+        descripcion: "Con forro",
+        prenda: 5,
+        cliente: 4,
+        costurera: 9,
+      }),
+    );
+  });
+
+  it("después de «Pendiente» solo corrige fecha y descripción", () => {
+    render(
+      <AccionesPedidoRecepcion
+        pedido={{
+          ...base,
+          estado: "EN_PROCESO",
+          costurera: 9,
+          costurera_nombre: "Costurera Ficticia",
+        }}
+        onActualizado={vi.fn()}
+        onEliminado={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText("Prenda")).toBeNull();
+    expect(screen.queryByLabelText("Clienta")).toBeNull();
+    expect(screen.getByLabelText("Fecha de entrega")).toBeTruthy();
+  });
+
+  it("asigna una costurera a un pedido avanzado que no tiene", async () => {
     vi.mocked(asignarCosturera).mockResolvedValue();
     const onActualizado = vi.fn();
     render(
       <AccionesPedidoRecepcion
-        pedido={base}
+        pedido={{ ...base, estado: "EN_PROCESO" }}
         onActualizado={onActualizado}
         onEliminado={vi.fn()}
       />,

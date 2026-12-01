@@ -759,7 +759,12 @@ export default function PedidosPage({ usuario }: { usuario: Usuario }) {
                     <dl className="fc-datos">
                       <div>
                         <dt>Cliente</dt>
-                        <dd>{seleccionado.cliente_nombre}</dd>
+                        <dd>
+                          {seleccionado.cliente_nombre}
+                          {seleccionado.cliente_genero
+                            ? ` · ${seleccionado.cliente_genero}`
+                            : ""}
+                        </dd>
                       </div>
                       <div>
                         <dt>Prenda · categoría</dt>
@@ -778,7 +783,20 @@ export default function PedidosPage({ usuario }: { usuario: Usuario }) {
                     <dl className="fc-datos">
                       <div>
                         <dt>Cliente</dt>
-                        <dd>{seleccionado.cliente_nombre}</dd>
+                        <dd>
+                          {seleccionado.cliente_nombre}
+                          {seleccionado.cliente_genero
+                            ? ` · ${seleccionado.cliente_genero}`
+                            : ""}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Prenda · categoría</dt>
+                        <dd>
+                          {seleccionado.prenda_nombre} ·{" "}
+                          {seleccionado.categoria_nombre ??
+                            seleccionado.categoria_codigo}
+                        </dd>
                       </div>
                       <div>
                         <dt>Costurera</dt>

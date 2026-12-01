@@ -1,11 +1,28 @@
 import { api } from "./http";
 
+export type GeneroCliente = "FEMENINO" | "MASCULINO";
+
+/** Opciones que acepta la API; vacío = «Sin indicar» (01/12/2026). */
+export const GENEROS_CLIENTE: { valor: GeneroCliente; nombre: string }[] = [
+  { valor: "FEMENINO", nombre: "Femenino" },
+  { valor: "MASCULINO", nombre: "Masculino" },
+];
+
 export interface Cliente {
   id: number;
   nombre: string;
   telefono: string;
   correo: string;
+  genero?: GeneroCliente | null;
+  genero_nombre?: string | null;
 }
+
+export type DatosCliente = {
+  nombre: string;
+  telefono: string;
+  correo: string;
+  genero: GeneroCliente | "" | null;
+};
 
 export interface Pagina<T> {
   count: number;
@@ -59,7 +76,7 @@ export async function listarClientes(
 }
 
 export async function crearCliente(
-  datos: Omit<Cliente, "id">,
+  datos: Partial<DatosCliente> & { nombre: string },
 ): Promise<Cliente> {
   const { data } = await api.post<Cliente>("/clientes/", datos);
   return data;
@@ -116,7 +133,7 @@ export async function registrarMedida(
 /** Recepción y administración corrigen los datos del cliente (01/12/2026). */
 export async function editarCliente(
   id: number,
-  datos: Partial<Omit<Cliente, "id">>,
+  datos: Partial<DatosCliente>,
 ): Promise<Cliente> {
   const { data } = await api.patch<Cliente>(`/clientes/${id}/`, datos);
   return data;
