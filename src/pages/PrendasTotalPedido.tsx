@@ -3,6 +3,7 @@ import { extraerMensajeError } from "../api/errores";
 import {
   agregarServicioPedido,
   cerrarTotalPedido,
+  editarServicioPedido,
   listarServiciosCotizables,
   listarServiciosPedido,
   quitarServicioPedido,
@@ -94,6 +95,24 @@ export default function PrendasTotalPedido({
     }
   }
 
+  async function cambiarCantidad(linea: ServicioPedido, valor: string) {
+    const cantidadNueva = Number(valor);
+    if (!Number.isInteger(cantidadNueva) || cantidadNueva === linea.cantidad)
+      return;
+    setError(null);
+    setMensaje(null);
+    try {
+      const actualizada = await editarServicioPedido(pedido.codigo, linea.id, {
+        cantidad: cantidadNueva,
+      });
+      setLineas((actuales) =>
+        actuales.map((l) => (l.id === actualizada.id ? actualizada : l)),
+      );
+    } catch (e) {
+      setError(extraerMensajeError(e));
+    }
+  }
+
   async function cerrar() {
     if (
       !window.confirm(
@@ -134,10 +153,34 @@ export default function PrendasTotalPedido({
         <ul className="fc-consumos">
           {lineas.map((linea) => (
             <li key={linea.id}>
-              <span>
-                {linea.servicio_nombre} · × {linea.cantidad} · $
-                {Number(linea.precio_unitario).toFixed(2)} c/u
-              </span>
+              {cerrado ? (
+                <span>
+                  {linea.servicio_nombre} · × {linea.cantidad} · $
+                  {Number(linea.precio_unitario).toFixed(2)} c/u
+                </span>
+              ) : (
+                <span>
+                  {linea.servicio_nombre} · ×{" "}
+                  <input
+                    key={`${linea.id}-${linea.cantidad}`}
+                    type="number"
+                    min={1}
+                    step={1}
+                    className="form-control form-control-sm d-inline-block"
+                    style={{ width: "4.5rem" }}
+                    aria-label={`Cantidad de ${linea.servicio_nombre}`}
+                    defaultValue={linea.cantidad}
+                    onBlur={(e) => void cambiarCantidad(linea, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        e.currentTarget.blur();
+                      }
+                    }}
+                  />{" "}
+                  · ${Number(linea.precio_unitario).toFixed(2)} c/u
+                </span>
+              )}
               <strong>${Number(linea.subtotal).toFixed(2)}</strong>
               {!cerrado && (
                 <button

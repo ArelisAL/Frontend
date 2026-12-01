@@ -6,6 +6,7 @@ export interface Pedido {
   codigo: string;
   cliente: number;
   cliente_nombre: string;
+  cliente_genero?: string | null;
   prenda: number;
   prenda_nombre: string;
   categoria_codigo: string;
@@ -255,6 +256,19 @@ export async function quitarServicioPedido(
   await api.delete(`/pedidos/${codigo}/servicios/${lineaId}/`);
 }
 
+/** Cantidad o detalle de una prenda cotizada; 409 si el total ya se cerró. */
+export async function editarServicioPedido(
+  codigo: string,
+  lineaId: number,
+  datos: { cantidad?: number; detalle?: string },
+): Promise<ServicioPedido> {
+  const { data } = await api.patch<ServicioPedido>(
+    `/pedidos/${codigo}/servicios/${lineaId}/`,
+    datos,
+  );
+  return data;
+}
+
 export async function cerrarTotalPedido(codigo: string): Promise<Pedido> {
   const { data } = await api.post<Pedido>(`/pedidos/${codigo}/cerrar-total/`);
   return data;
@@ -266,7 +280,13 @@ export async function cerrarTotalPedido(codigo: string): Promise<Pedido> {
 
 export async function editarPedido(
   codigo: string,
-  datos: { fecha_entrega?: string; descripcion?: string },
+  datos: {
+    fecha_entrega?: string;
+    descripcion?: string;
+    prenda?: number;
+    cliente?: number;
+    costurera?: number | null;
+  },
 ): Promise<Pedido> {
   const { data } = await api.patch<Pedido>(`/pedidos/${codigo}/`, datos);
   return data;
