@@ -209,13 +209,22 @@ export interface ServicioPedido {
   creado_en: string;
 }
 
+/** Recorre todas las páginas: el catálogo completo supera los 20 por página. */
 export async function listarServiciosCotizables(): Promise<
   Pagina<ServicioCotizable>
 > {
-  const { data } = await api.get<Pagina<ServicioCotizable>>(
-    "/servicios/cotizables/",
-  );
-  return data;
+  const resultados: ServicioCotizable[] = [];
+  let page = 1;
+  let data: Pagina<ServicioCotizable>;
+  do {
+    ({ data } = await api.get<Pagina<ServicioCotizable>>(
+      "/servicios/cotizables/",
+      { params: { page } },
+    ));
+    resultados.push(...data.results);
+    page += 1;
+  } while (data.next && page <= 50);
+  return { ...data, next: null, previous: null, results: resultados };
 }
 
 export async function listarServiciosPedido(
