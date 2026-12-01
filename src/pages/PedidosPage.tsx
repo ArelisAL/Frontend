@@ -17,6 +17,8 @@ import type { Usuario } from "../api/auth";
 import TomaMedidasPedido from "./TomaMedidasPedido";
 import GestionConsumosPedido from "./GestionConsumosPedido";
 import PrendasTotalPedido from "./PrendasTotalPedido";
+import AccionesPedidoRecepcion from "./AccionesPedidoRecepcion";
+import FotosPedido from "../components/FotosPedido";
 import { listarPagos, registrarPago, type Pago } from "../api/pagos";
 import Aviso from "../components/Aviso";
 import EncabezadoPagina from "../components/EncabezadoPagina";
@@ -291,6 +293,21 @@ export default function PedidosPage({ usuario }: { usuario: Usuario }) {
     }
   }
 
+  async function refrescarSeleccionado(texto: string) {
+    if (!seleccionado) return;
+    setError(null);
+    const pedido = await obtenerPedido(seleccionado.codigo);
+    await cargar(busqueda, paginaPedidos, estadoFiltro);
+    setSeleccionado(pedido);
+    setMensaje(texto);
+  }
+
+  async function alEliminarPedido(codigo: string) {
+    setSeleccionado(null);
+    await cargar(busqueda, paginaPedidos, estadoFiltro);
+    setMensaje(`Pedido ${codigo} eliminado.`);
+  }
+
   async function cambiarPaginaPagos(numero: number) {
     if (!seleccionado || numero < 1) return;
     const solicitud = solicitudDetalle.current;
@@ -360,7 +377,7 @@ export default function PedidosPage({ usuario }: { usuario: Usuario }) {
           <EncabezadoPagina
             etiqueta="MIS PEDIDOS"
             titulo="Mis pedidos asignados"
-            descripcion="Solo ves los pedidos que la administradora te asignó, ordenados por fecha de entrega. Los entregados se consultan con el filtro «Entregado»."
+            descripcion="Solo ves los pedidos que te asignaron, ordenados por fecha de entrega. Los entregados se consultan con el filtro «Entregado»."
           />
         ) : (
           <EncabezadoPagina
@@ -817,6 +834,13 @@ export default function PedidosPage({ usuario }: { usuario: Usuario }) {
                     onTotalCerrado={(pedido) => void alCerrarTotal(pedido)}
                   />
                 )}
+                {puedeRegistrar && (
+                  <AccionesPedidoRecepcion
+                    pedido={seleccionado}
+                    onActualizado={refrescarSeleccionado}
+                    onEliminado={alEliminarPedido}
+                  />
+                )}
                 <GestionConsumosPedido
                   pedido={seleccionado}
                   puedeRegistrar={puedeRegistrar}
@@ -875,6 +899,10 @@ export default function PedidosPage({ usuario }: { usuario: Usuario }) {
                     → Entregado. Cada cambio pide confirmación.
                   </p>
                 </section>
+                <FotosPedido
+                  key={seleccionado.codigo}
+                  codigo={seleccionado.codigo}
+                />
                 {esCosturera && (
                   <section className="fc-card" aria-label="Medidas del pedido">
                     <div className="fc-card__titulo">
@@ -882,9 +910,9 @@ export default function PedidosPage({ usuario }: { usuario: Usuario }) {
                       <h3>Medidas del pedido</h3>
                     </div>
                     <p className="fc-ayuda">
-                      ¿La clienta vino a una prueba? Registra una toma nueva en
-                      centímetros. No se sobrescribe la anterior: queda en el
-                      historial.
+                      Solo tú tomas las medidas. ¿La clienta vino a una prueba?
+                      Registra una toma nueva en centímetros. No se sobrescribe
+                      la anterior: queda en el historial.
                     </p>
                     <button
                       type="button"

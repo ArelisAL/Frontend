@@ -112,3 +112,17 @@ export async function registrarMedida(
   );
   return data;
 }
+
+/** Recepción y administración corrigen los datos del cliente (01/12/2026). */
+export async function editarCliente(
+  id: number,
+  datos: Partial<Omit<Cliente, "id">>,
+): Promise<Cliente> {
+  const { data } = await api.patch<Cliente>(`/clientes/${id}/`, datos);
+  return data;
+}
+
+/** La API rechaza (409) si el cliente tiene pedidos. */
+export async function eliminarCliente(id: number): Promise<void> {
+  await api.delete(`/clientes/${id}/`);
+}

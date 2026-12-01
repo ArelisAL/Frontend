@@ -250,3 +250,66 @@ export async function cerrarTotalPedido(codigo: string): Promise<Pedido> {
   const { data } = await api.post<Pedido>(`/pedidos/${codigo}/cerrar-total/`);
   return data;
 }
+
+// --- Decisiones de la cliente del 01/12/2026 -------------------------------
+// Recepción edita, elimina y asigna pedidos; la costurera agrega fotos del
+// trabajo y el personal las consulta. La API decide qué se permite.
+
+export async function editarPedido(
+  codigo: string,
+  datos: { fecha_entrega?: string; descripcion?: string },
+): Promise<Pedido> {
+  const { data } = await api.patch<Pedido>(`/pedidos/${codigo}/`, datos);
+  return data;
+}
+
+/** Solo pedidos «Pendiente» sin abonos ni movimientos (si no, 409). */
+export async function eliminarPedido(codigo: string): Promise<void> {
+  await api.delete(`/pedidos/${codigo}/`);
+}
+
+export interface CostureraDisponible {
+  id: number;
+  nombre: string;
+}
+
+export async function listarCosturerasDisponibles(): Promise<
+  CostureraDisponible[]
+> {
+  const { data } = await api.get<CostureraDisponible[]>(
+    "/costureras-disponibles/",
+  );
+  return data;
+}
+
+export async function asignarCosturera(
+  codigo: string,
+  costurera: number,
+): Promise<void> {
+  await api.post(`/pedidos/${codigo}/asignar/`, { costurera });
+}
+
+export interface FotoPedido {
+  id: number;
+  estado_pedido: string;
+  nota: string;
+  subida_por: number;
+  subida_por_nombre: string;
+  creada_en: string;
+}
+
+export async function listarFotosPedido(codigo: string): Promise<FotoPedido[]> {
+  const { data } = await api.get<FotoPedido[]>(`/pedidos/${codigo}/fotos/`);
+  return data;
+}
+
+/** Devuelve la foto como data URL (la API no la publica en una URL abierta). */
+export async function obtenerFotoPedido(
+  codigo: string,
+  id: number,
+): Promise<string> {
+  const { data } = await api.get<{ imagen: string }>(
+    `/pedidos/${codigo}/fotos/${id}/`,
+  );
+  return data.imagen;
+}

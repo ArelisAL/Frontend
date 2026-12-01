@@ -1925,3 +1925,33 @@ body {
   font-size: 0.75rem;
   line-height: 16px;
 }
+
+/* Fotos del trabajo del pedido (01/12/2026): miniaturas en rejilla. */
+.fc-fotos-pedido {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fc-fotos-pedido li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fc-fotos-pedido img,
+.fc-fotos-pedido__vacia {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: 2px dashed var(--fc-lila);
+  border-radius: 10px;
+  background: var(--fc-blanco-lavanda);
+  object-fit: cover;
+}
+.fc-fotos-pedido__vacia {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+}
