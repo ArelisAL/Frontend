@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   listarConsumosPedido,
   listarOpcionesTelaConsumo,
+  obtenerImagenTela,
   registrarConsumosPedido,
 } from "../api/pedidos";
 import GestionConsumosPedido from "./GestionConsumosPedido";
@@ -10,6 +11,7 @@ import GestionConsumosPedido from "./GestionConsumosPedido";
 vi.mock("../api/pedidos", () => ({
   listarConsumosPedido: vi.fn(),
   listarOpcionesTelaConsumo: vi.fn(),
+  obtenerImagenTela: vi.fn(),
   registrarConsumosPedido: vi.fn(),
 }));
 
@@ -51,10 +53,16 @@ describe("GestionConsumosPedido", () => {
           nombre: "Algodón",
           color: "Lila",
           metros_disponibles: "8.00",
+          colores_disponibles: ["Lila", "Rosa pastel"],
+          tiene_imagen: true,
+          imagen_actualizada_en: "2026-12-01T10:00:00Z",
         },
       ],
     });
     guardarApi.mockResolvedValue([]);
+    vi.mocked(obtenerImagenTela).mockResolvedValue(
+      "data:image/png;base64,AAAA",
+    );
   });
 
   it("permite a recepción capturar consumos y los guarda por la API", async () => {
@@ -74,5 +82,19 @@ describe("GestionConsumosPedido", () => {
     expect(guardarApi).toHaveBeenCalledWith("FC-0001", [
       { tela: 3, metros_usados: "1.5" },
     ]);
+  });
+
+  it("al escoger una tela muestra su foto y sus colores", async () => {
+    vi.mocked(obtenerImagenTela).mockResolvedValue(
+      "data:image/png;base64,AAAA",
+    );
+    render(<GestionConsumosPedido pedido={pedido} puedeRegistrar />);
+    fireEvent.change(await screen.findByLabelText("Tela"), {
+      target: { value: "3" },
+    });
+    const foto = await screen.findByAltText("Tela Algodón");
+    expect(foto).toHaveAttribute("src", "data:image/png;base64,AAAA");
+    expect(obtenerImagenTela).toHaveBeenCalledWith(3);
+    expect(screen.getByText("Rosa pastel")).toBeInTheDocument();
   });
 });
