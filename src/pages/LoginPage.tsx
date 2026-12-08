@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import {
   cerrarSesion,
@@ -25,6 +25,7 @@ const roles: { valor: Rol; nombre: string; detalle: string }[] = [
     detalle: "Clientes y pedidos",
   },
   { valor: "costurera", nombre: "Costura", detalle: "Mis pedidos asignados" },
+  { valor: "cliente", nombre: "Cliente", detalle: "Mis pedidos y saldo" },
 ];
 
 function Icono({ tipo }: { tipo: "correo" | "clave" | "rol" }) {
@@ -71,7 +72,11 @@ export default function LoginPage({
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [rol, setRol] = useState<Rol>("recepcionista");
+  const [rol, setRol] = useState<Rol>(
+    window.location.pathname.startsWith("/portal")
+      ? "cliente"
+      : "recepcionista",
+  );
   const [mostrarClave, setMostrarClave] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,9 +95,12 @@ export default function LoginPage({
         );
       }
       onAutenticado?.(usuario);
-      navigate(usuario.debe_cambiar_contraseña ? "/cambiar-contraseña" : "/", {
-        replace: true,
-      });
+      const destino = usuario.debe_cambiar_contraseña
+        ? "/cambiar-contraseña"
+        : usuario.rol === "cliente"
+          ? "/portal"
+          : "/";
+      navigate(destino, { replace: true });
     } catch (e) {
       setError(extraerMensajeError(e));
     } finally {
@@ -252,6 +260,11 @@ export default function LoginPage({
               </>
             )}
           </button>
+          {rol === "cliente" && (
+            <p className="auth-session-note mt-3 mb-0">
+              <Link to="/portal/recuperar">¿Olvidaste tu contraseña?</Link>
+            </p>
+          )}
         </form>
 
         {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (

@@ -1,3 +1,4 @@
+import AccesoPortalCliente from "../components/AccesoPortalCliente";
 import { useEffect, useState } from "react";
 import {
   crearCliente,
@@ -484,6 +485,7 @@ export default function ClientesPage() {
                 </div>
               </Aviso>
             )}
+            <AccesoPortalCliente clienteId={seleccionado} />
           </section>
           <section
             className="fc-card fc-card--lateral"

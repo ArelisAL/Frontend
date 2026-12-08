@@ -17,6 +17,7 @@ import type { Usuario } from "../api/auth";
 import TomaMedidasPedido from "./TomaMedidasPedido";
 import GestionConsumosPedido from "./GestionConsumosPedido";
 import PrendasTotalPedido from "./PrendasTotalPedido";
+import RespuestaCotizacionCliente from "../components/RespuestaCotizacionCliente";
 import AccionesPedidoRecepcion from "./AccionesPedidoRecepcion";
 import FotosPedido from "../components/FotosPedido";
 import { listarPagos, registrarPago, type Pago } from "../api/pagos";
@@ -845,6 +846,12 @@ export default function PedidosPage({ usuario }: { usuario: Usuario }) {
                     <p>No hay medidas registradas para esta prenda.</p>
                   )}
                 </section>
+                {puedeRegistrar && (
+                  <RespuestaCotizacionCliente
+                    codigo={seleccionado.codigo}
+                    totalCerrado={Boolean(seleccionado.total_cerrado_en)}
+                  />
+                )}
                 {puedeRegistrar && (
                   <PrendasTotalPedido
                     pedido={seleccionado}

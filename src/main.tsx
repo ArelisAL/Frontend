@@ -8,6 +8,7 @@ import "@fontsource/roboto/500.css";
 import "@fontsource/roboto/600.css";
 import "@fontsource/roboto/700.css";
 import "./styles/marca.css";
+import "./styles/portal.css";
 import App from "./App";
 
 const contenido = (
