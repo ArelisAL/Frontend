@@ -395,3 +395,56 @@ export async function obtenerRespuestaCotizacion(
   );
   return respuesta.status === 204 || !respuesta.data ? null : respuesta.data;
 }
+
+/* Solicitudes de cuenta del portal (08/12/2026): los clientes crean su cuenta
+ * y recepción la aprueba o rechaza antes de que puedan entrar. */
+export type EstadoSolicitudCuenta = "PENDIENTE" | "APROBADA" | "RECHAZADA";
+
+export interface SolicitudCuenta {
+  id: number;
+  nombre: string;
+  correo: string;
+  metodo: "CORREO" | "GOOGLE";
+  estado: EstadoSolicitudCuenta;
+  creada_en: string;
+  revisada_en: string | null;
+  revisada_por_nombre: string | null;
+  motivo: string;
+  ficha_existente: {
+    id: number;
+    nombre: string;
+    telefono: string | null;
+  } | null;
+}
+
+export interface PaginaSolicitudesCuenta extends Pagina<SolicitudCuenta> {
+  pendientes: number;
+}
+
+export async function listarSolicitudesCuenta(
+  estado?: EstadoSolicitudCuenta,
+): Promise<PaginaSolicitudesCuenta> {
+  return (
+    await api.get<PaginaSolicitudesCuenta>("/solicitudes-cuenta/", {
+      params: estado ? { estado } : {},
+    })
+  ).data;
+}
+
+export async function aprobarSolicitudCuenta(
+  id: number,
+): Promise<SolicitudCuenta> {
+  return (await api.post<SolicitudCuenta>(`/solicitudes-cuenta/${id}/aprobar/`))
+    .data;
+}
+
+export async function rechazarSolicitudCuenta(
+  id: number,
+  motivo: string,
+): Promise<SolicitudCuenta> {
+  return (
+    await api.post<SolicitudCuenta>(`/solicitudes-cuenta/${id}/rechazar/`, {
+      motivo,
+    })
+  ).data;
+}

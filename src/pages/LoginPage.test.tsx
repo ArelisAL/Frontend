@@ -8,6 +8,7 @@ import { cerrarSesion, login, obtenerUsuarioActual } from "../api/auth";
 vi.mock("../api/auth", () => ({
   login: vi.fn(),
   loginConGoogle: vi.fn(),
+  esSolicitudEnviada: (r: { estado?: string }) => r?.estado === "PENDIENTE",
   cerrarSesion: vi.fn(),
   obtenerUsuarioActual: vi.fn(),
   sesionActiva: vi.fn(() => false),

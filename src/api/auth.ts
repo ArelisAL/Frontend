@@ -50,20 +50,37 @@ export interface DatosRegistroCliente {
   password: string;
 }
 
-/** POST /api/v1/auth/registro/ — el cliente crea su propia cuenta y entra. */
+/** Respuesta 202: la cuenta quedó pendiente de aprobación de recepción. */
+export interface SolicitudEnviada {
+  estado: "PENDIENTE";
+  detalle: string;
+}
+
+export function esSolicitudEnviada(
+  respuesta: Tokens | SolicitudEnviada,
+): respuesta is SolicitudEnviada {
+  return (respuesta as SolicitudEnviada).estado === "PENDIENTE";
+}
+
+/** POST /api/v1/auth/registro/ — el cliente pide su cuenta; recepción la aprueba
+ * (08/12/2026). No entrega tokens. */
 export async function registrarCliente(
   datos: DatosRegistroCliente,
-): Promise<Tokens> {
-  const { data } = await api.post<Tokens>("/auth/registro/", datos);
-  guardarTokenAcceso(data.access);
-  guardarTokenRefresh(data.refresh);
+): Promise<SolicitudEnviada> {
+  const { data } = await api.post<SolicitudEnviada>("/auth/registro/", datos);
   return data;
 }
 
 /** POST /api/v1/auth/google/ — solo clientes: el Backend valida el ID token de
- * Google y, si el cliente aún no tiene cuenta, se la crea. */
-export async function loginConGoogle(credential: string): Promise<Tokens> {
-  const { data } = await api.post<Tokens>("/auth/google/", { credential });
+ * Google; si el cliente aún no tiene cuenta, crea su solicitud (202). */
+export async function loginConGoogle(
+  credential: string,
+): Promise<Tokens | SolicitudEnviada> {
+  const { data } = await api.post<Tokens | SolicitudEnviada>("/auth/google/", {
+    credential,
+  });
+  // Cuenta nueva: queda pendiente de aprobación y no hay sesión (202).
+  if (esSolicitudEnviada(data)) return data;
   guardarTokenAcceso(data.access);
   guardarTokenRefresh(data.refresh);
   return data;

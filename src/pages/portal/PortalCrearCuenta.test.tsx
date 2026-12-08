@@ -12,6 +12,7 @@ import {
 
 vi.mock("../../api/auth", () => ({
   cerrarSesion: vi.fn(),
+  esSolicitudEnviada: (r: { estado?: string }) => r?.estado === "PENDIENTE",
   loginConGoogle: vi.fn(),
   obtenerUsuarioActual: vi.fn(),
   registrarCliente: vi.fn(),
@@ -50,6 +51,11 @@ const cliente = {
   debe_cambiar_contraseña: false,
 };
 
+const PENDIENTE = {
+  estado: "PENDIENTE" as const,
+  detalle: "Recibimos tu solicitud. Recepción revisará tu cuenta.",
+};
+
 function renderPagina(onAutenticado = vi.fn()) {
   render(
     <MemoryRouter>
@@ -77,12 +83,8 @@ describe("PortalCrearCuentaPage", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it("crea la cuenta con correo y contraseña y entra al portal", async () => {
-    vi.mocked(registrarCliente).mockResolvedValue({
-      access: "a",
-      refresh: "r",
-    });
-    vi.mocked(obtenerUsuarioActual).mockResolvedValue(cliente);
+  it("crea la cuenta con correo y queda en revisión de recepción", async () => {
+    vi.mocked(registrarCliente).mockResolvedValue(PENDIENTE);
     const onAutenticado = renderPagina();
     await llenar();
     expect(registrarCliente).toHaveBeenCalledWith({
@@ -90,8 +92,29 @@ describe("PortalCrearCuentaPage", () => {
       email: "lucia@correo.test",
       password: "Aguja-Lila-2026",
     });
-    expect(onAutenticado).toHaveBeenCalledWith(cliente);
-    expect(mockNavigate).toHaveBeenCalledWith("/portal", { replace: true });
+    expect(
+      await screen.findByRole("heading", {
+        name: "Tu cuenta está en revisión",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Recepción revisará");
+    expect(onAutenticado).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("con Google y sin cuenta también queda en revisión", async () => {
+    vi.mocked(loginConGoogle).mockResolvedValue(PENDIENTE);
+    const onAutenticado = renderPagina();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Registrarse con Google" }),
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: "Tu cuenta está en revisión",
+      }),
+    ).toBeInTheDocument();
+    expect(obtenerUsuarioActual).not.toHaveBeenCalled();
+    expect(onAutenticado).not.toHaveBeenCalled();
   });
 
   it("no envía si las contraseñas no coinciden", async () => {
@@ -119,7 +142,7 @@ describe("PortalCrearCuentaPage", () => {
     );
   });
 
-  it("crea la cuenta o entra con Google", async () => {
+  it("con Google y cuenta ya aprobada entra al portal", async () => {
     vi.mocked(loginConGoogle).mockResolvedValue({ access: "a", refresh: "r" });
     vi.mocked(obtenerUsuarioActual).mockResolvedValue(cliente);
     const onAutenticado = renderPagina();

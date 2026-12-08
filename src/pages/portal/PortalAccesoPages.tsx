@@ -3,6 +3,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   cerrarSesion,
+  esSolicitudEnviada,
   loginConGoogle,
   obtenerUsuarioActual,
   registrarCliente,
@@ -336,12 +337,20 @@ export function PortalCrearCuentaPage({
   const [confirmacion, setConfirmacion] = useState("");
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [enviada, setEnviada] = useState<string | null>(null);
 
-  async function entrar(crear: () => Promise<unknown>) {
+  async function entrar(
+    crear: () => Promise<Awaited<ReturnType<typeof loginConGoogle>>>,
+  ) {
     setCargando(true);
     setError(null);
     try {
-      await crear();
+      const respuesta = await crear();
+      // Cuenta nueva: recepción debe aprobarla antes de entrar (08/12/2026).
+      if (esSolicitudEnviada(respuesta)) {
+        setEnviada(respuesta.detalle);
+        return;
+      }
       const usuario = await obtenerUsuarioActual();
       if (usuario.rol !== "cliente") {
         await cerrarSesion();
@@ -369,11 +378,25 @@ export function PortalCrearCuentaPage({
     );
   }
 
+  if (enviada)
+    return (
+      <TarjetaAcceso titulo="Tu cuenta está en revisión">
+        <Aviso tono="exito" icono="cheque" role="status">
+          {enviada}
+        </Aviso>
+        <p className="small mb-0">
+          Mientras tanto, si ya eres cliente del taller, recepción puede
+          ayudarte a confirmar tus datos.
+        </p>
+      </TarjetaAcceso>
+    );
+
   return (
     <TarjetaAcceso titulo="Crear mi cuenta" pie="¿Ya tienes cuenta?">
       <p className="text-muted small">
         Sigue tus pedidos, revisa tus medidas y pide cotizaciones desde tu
-        espacio de cliente.
+        espacio de cliente. Recepción revisa cada cuenta nueva antes de
+        activarla.
       </p>
       {conGoogle && (
         <>

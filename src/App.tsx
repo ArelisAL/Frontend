@@ -6,6 +6,7 @@ import ClientesPage from "./pages/ClientesPage";
 import PedidosPage from "./pages/PedidosPage";
 import EntregasPage from "./pages/EntregasPage";
 import SolicitudesClientesPage from "./pages/SolicitudesClientesPage";
+import SolicitudesCuentaPage from "./pages/SolicitudesCuentaPage";
 import NavegacionLateral from "./components/NavegacionLateral";
 import LoginPage from "./pages/LoginPage";
 import PortalCliente from "./pages/portal/PortalCliente";
@@ -253,6 +254,21 @@ export default function App() {
               ) : usuario?.rol === "administradora" ||
                 usuario?.rol === "recepcionista" ? (
                 <SolicitudesClientesPage />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route
+            path="/cuentas-nuevas"
+            element={
+              !autenticado ? (
+                <Navigate to="/login" replace />
+              ) : requiereCambio ? (
+                <Navigate to="/cambiar-contraseña" replace />
+              ) : usuario?.rol === "administradora" ||
+                usuario?.rol === "recepcionista" ? (
+                <SolicitudesCuentaPage />
               ) : (
                 <Navigate to="/" replace />
               )

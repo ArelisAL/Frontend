@@ -1,6 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { Usuario } from "../api/auth";
+import { listarSolicitudesCuenta } from "../api/portal";
+import { EVENTO_CUENTAS_REVISADAS } from "../pages/SolicitudesCuentaPage";
 import logoFranCosturas from "../assets/logo-fran-costuras.png";
 import IconoFC, { type NombreIconoFC } from "./IconoFC";
 import { iniciales } from "./iniciales";
@@ -10,6 +12,8 @@ interface Item {
   destino: string;
   icono: NombreIconoFC;
   activo: (ruta: string, hash: string) => boolean;
+  /** Número a resaltar junto al texto (p. ej. cuentas por aprobar). */
+  contador?: number;
 }
 
 const ETIQUETA_ROL: Record<string, string> = {
@@ -32,6 +36,24 @@ export default function NavegacionLateral({
   const { pathname, hash } = useLocation();
   const atiendeRecepcion =
     usuario.rol === "administradora" || usuario.rol === "recepcionista";
+  const [cuentasPendientes, setCuentasPendientes] = useState(0);
+
+  // Aviso de cuentas nuevas del portal por aprobar (08/12/2026).
+  useEffect(() => {
+    if (!atiendeRecepcion) return;
+    let vigente = true;
+    const actualizar = () => {
+      listarSolicitudesCuenta("PENDIENTE")
+        .then((pagina) => vigente && setCuentasPendientes(pagina.pendientes))
+        .catch(() => undefined);
+    };
+    actualizar();
+    window.addEventListener(EVENTO_CUENTAS_REVISADAS, actualizar);
+    return () => {
+      vigente = false;
+      window.removeEventListener(EVENTO_CUENTAS_REVISADAS, actualizar);
+    };
+  }, [atiendeRecepcion, pathname]);
 
   const items: Item[] = [
     {
@@ -87,6 +109,14 @@ export default function NavegacionLateral({
             icono: "calendario" as const,
             activo: (ruta: string) => ruta === "/solicitudes",
           },
+          {
+            // Cuentas que crean los clientes y recepción aprueba (08/12/2026).
+            texto: "Cuentas nuevas",
+            destino: "/cuentas-nuevas",
+            icono: "equipo" as const,
+            activo: (ruta: string) => ruta === "/cuentas-nuevas",
+            contador: cuentasPendientes,
+          },
         ]
       : []),
   ];
@@ -130,6 +160,14 @@ export default function NavegacionLateral({
             >
               <IconoFC nombre={item.icono} size={20} />
               <span>{item.texto}</span>
+              {item.contador ? (
+                <span
+                  className="fc-sidebar__contador"
+                  aria-label={`${item.contador} por aprobar`}
+                >
+                  {item.contador}
+                </span>
+              ) : null}
             </Link>
           );
         })}

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import {
   cerrarSesion,
+  esSolicitudEnviada,
   login,
   loginConGoogle,
   obtenerUsuarioActual,
@@ -80,13 +81,26 @@ export default function LoginPage({
   const [mostrarClave, setMostrarClave] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const anchoGoogle = Math.min(360, Math.max(240, window.innerWidth - 84));
 
   async function completarAcceso(iniciar: () => Promise<unknown>) {
     setCargando(true);
     setError(null);
+    setAviso(null);
     try {
-      await iniciar();
+      const respuesta = await iniciar();
+      // Con Google, un cliente sin cuenta queda pendiente de aprobación.
+      if (
+        respuesta &&
+        typeof respuesta === "object" &&
+        esSolicitudEnviada(
+          respuesta as Parameters<typeof esSolicitudEnviada>[0],
+        )
+      ) {
+        setAviso((respuesta as { detalle: string }).detalle);
+        return;
+      }
       const usuario = await obtenerUsuarioActual();
       if (!usuario.activo || usuario.rol !== rol) {
         await cerrarSesion();
@@ -158,6 +172,11 @@ export default function LoginPage({
         <div className="auth-eyebrow">QUÉ BUENO TENERTE DE VUELTA</div>
         <h2 id="login-title">Iniciar sesión</h2>
         <p className="auth-subtitle">Ingresa a tu espacio de trabajo</p>
+        {aviso && (
+          <div className="auth-session-note" role="status">
+            {aviso}
+          </div>
+        )}
         {error && (
           <div className="auth-error" role="alert">
             <span aria-hidden="true">!</span>
