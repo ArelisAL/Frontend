@@ -290,7 +290,8 @@ export async function obtenerFotoMiSolicitud(
 
 /** Envía el enlace de recuperación (responde igual exista o no el correo). */
 export async function solicitarRecuperacion(email: string): Promise<void> {
-  await api.post("/auth/recuperar-contrasena/", { email });
+  // portal: true → la API solo envía el enlace a cuentas de cliente (08/12/2026).
+  await api.post("/auth/recuperar-contrasena/", { email, portal: true });
 }
 
 /** POST /api/v1/auth/google/recuperar-contrasena/ — nueva contraseña probando

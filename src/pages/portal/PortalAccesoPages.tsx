@@ -186,6 +186,10 @@ export function PortalRecuperarPage() {
 
   return (
     <TarjetaAcceso titulo="Recuperar contraseña">
+      <p className="small mb-3">
+        Solo para clientes del portal. Si trabajas en el taller, pide a la
+        administradora que restablezca tu contraseña.
+      </p>
       {conGoogle && <RecuperarConGoogle />}
       {conGoogle && (
         <h2 className="h6" id="titulo-recuperar-correo">
@@ -194,8 +198,9 @@ export function PortalRecuperarPage() {
       )}
       {enviado ? (
         <Aviso tono="exito" icono="cheque" role="status">
-          Si el correo pertenece a una cuenta del portal, te enviamos un enlace
-          para crear una contraseña nueva. Revisa tu bandeja de entrada.
+          Si el correo pertenece a una cuenta de cliente del portal, te enviamos
+          un enlace para crear una contraseña nueva. Revisa tu bandeja de
+          entrada.
         </Aviso>
       ) : (
         <form onSubmit={enviar}>
