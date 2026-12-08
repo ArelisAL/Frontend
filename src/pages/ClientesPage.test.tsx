@@ -9,6 +9,17 @@ import {
   listarMedidasCliente,
 } from "../api/clientes";
 
+vi.mock("../api/portal", () => ({
+  obtenerAccesoPortal: vi.fn(() =>
+    Promise.resolve({
+      tiene_acceso: false,
+      correo: null,
+      contrasena_creada: false,
+    }),
+  ),
+  darAccesoPortal: vi.fn(),
+  quitarAccesoPortal: vi.fn(),
+}));
 vi.mock("../api/clientes", () => ({
   GENEROS_CLIENTE: [
     { valor: "FEMENINO", nombre: "Femenino" },
