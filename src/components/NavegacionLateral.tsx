@@ -80,6 +80,13 @@ export default function NavegacionLateral({
             activo: (ruta: string, h: string) =>
               ruta === "/pedidos" && h === "#cobros",
           },
+          {
+            // Portal del cliente (07/12/2026): citas y pedidos que piden.
+            texto: "Solicitudes de clientes",
+            destino: "/solicitudes",
+            icono: "calendario" as const,
+            activo: (ruta: string) => ruta === "/solicitudes",
+          },
         ]
       : []),
   ];

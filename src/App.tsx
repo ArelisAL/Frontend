@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import CambiarContrasenaPage from "./pages/CambiarContrasenaPage";
 import DashboardPage from "./pages/DashboardPage";
 import ClientesPage from "./pages/ClientesPage";
 import PedidosPage from "./pages/PedidosPage";
 import EntregasPage from "./pages/EntregasPage";
+import SolicitudesClientesPage from "./pages/SolicitudesClientesPage";
 import NavegacionLateral from "./components/NavegacionLateral";
 import LoginPage from "./pages/LoginPage";
+import PortalCliente from "./pages/portal/PortalCliente";
+import {
+  PortalRecuperarPage,
+  PortalRestablecerPage,
+} from "./pages/portal/PortalAccesoPages";
 import { cerrarSesion, obtenerUsuarioActual, type Usuario } from "./api/auth";
 import { obtenerTokenRefresh, refrescarToken, sesionActiva } from "./api/http";
 import { rolPermitidoEnFrontend } from "./api/roles";
@@ -18,6 +24,7 @@ import {
 import logoFranCosturas from "./assets/logo-fran-costuras.png";
 
 export default function App() {
+  const ubicacion = useLocation();
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [cargando, setCargando] = useState(true);
   const [errorSesion, setErrorSesion] = useState<string | null>(null);
@@ -96,6 +103,25 @@ export default function App() {
   }
 
   const autenticado = usuario !== null;
+
+  // Portal del cliente (07/12/2026): páginas públicas de acceso y espacio propio.
+  if (!autenticado && ubicacion.pathname.startsWith("/portal/recuperar"))
+    return <PortalRecuperarPage />;
+  if (
+    !autenticado &&
+    ubicacion.pathname.startsWith("/portal/restablecer-contrasena")
+  )
+    return <PortalRestablecerPage />;
+  if (usuario?.rol === "cliente")
+    return (
+      <PortalCliente
+        usuario={usuario}
+        onCerrarSesion={() => {
+          void cerrarSesion().finally(() => setUsuario(null));
+        }}
+      />
+    );
+
   const requiereCambio = Boolean(usuario?.debe_cambiar_contraseña);
   const rutaInicio = requiereCambio ? "/cambiar-contraseña" : "/";
 
@@ -211,6 +237,31 @@ export default function App() {
                 <EntregasPage />
               ) : (
                 <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route
+            path="/solicitudes"
+            element={
+              !autenticado ? (
+                <Navigate to="/login" replace />
+              ) : requiereCambio ? (
+                <Navigate to="/cambiar-contraseña" replace />
+              ) : usuario?.rol === "administradora" ||
+                usuario?.rol === "recepcionista" ? (
+                <SolicitudesClientesPage />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route
+            path="/portal/*"
+            element={
+              autenticado ? (
+                <Navigate to="/" replace />
+              ) : (
+                <LoginPage onAutenticado={setUsuario} />
               )
             }
           />

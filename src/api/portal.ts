@@ -1,0 +1,354 @@
+/**
+ * Portal del cliente (07/12/2026) — una función por endpoint (AGENTS.md §4.2).
+ * Rutas del cliente bajo /api/v1/portal/; rutas del personal para dar acceso,
+ * revisar solicitudes y ver respuestas de cotización. Ninguna regla de negocio
+ * vive aquí: la API decide y devuelve los importes ya calculados.
+ */
+
+import { api } from "./http";
+import type { Pagina } from "./clientes";
+
+export interface PerfilCliente {
+  nombre: string;
+  correo: string | null;
+  telefono: string | null;
+}
+
+export interface PedidoPortal {
+  codigo: string;
+  prenda: string;
+  descripcion: string;
+  estado: string;
+  estado_display: string;
+  fecha_entrega: string;
+  creado_en: string;
+  entregado_en: string | null;
+}
+
+export interface CambioEstadoPortal {
+  estado_anterior: string;
+  estado_nuevo: string;
+  fecha_hora: string;
+}
+
+export interface FotoPortal {
+  id: number;
+  estado_pedido: string;
+  creada_en: string;
+}
+
+export interface PedidoPortalDetalle extends PedidoPortal {
+  historial: CambioEstadoPortal[];
+  fotos: FotoPortal[];
+}
+
+export interface Imagen {
+  imagen: string;
+  tipo: string;
+}
+
+export interface LineaCotizacion {
+  servicio: string;
+  detalle: string;
+  cantidad: number;
+  precio_unitario: string;
+  subtotal: string;
+}
+
+export type DecisionCotizacion = "ACEPTADA" | "RECHAZADA";
+
+export interface RespuestaCotizacion {
+  decision: DecisionCotizacion;
+  comentario: string;
+  total_respondido: string;
+  respondida_en: string;
+}
+
+export interface Cotizacion {
+  codigo: string;
+  lineas: LineaCotizacion[];
+  total: string;
+  cerrada: boolean;
+  puede_responder: boolean;
+  respuesta: RespuestaCotizacion | null;
+  nota: string;
+}
+
+export interface Abono {
+  id: number;
+  monto: string;
+  fecha: string;
+}
+
+export interface EstadoCuenta {
+  codigo: string;
+  total_cerrado: boolean;
+  total: string | null;
+  pagado: string;
+  saldo: string | null;
+  anticipo_definido: boolean;
+  abonos: Abono[];
+}
+
+export interface Comprobante {
+  numero: string;
+  codigo_pedido: string;
+  cliente: string;
+  prenda: string;
+  monto: string;
+  fecha: string;
+  total_pedido: string;
+  pagado_a_la_fecha: string;
+  saldo_despues: string;
+}
+
+export interface TomaMedidaPortal {
+  id: number;
+  fecha: string;
+  categoria: string;
+  prenda: string | null;
+  valores: { codigo: string; nombre: string; valor_cm: number }[];
+}
+
+export interface ServicioReferencial {
+  id: number;
+  codigo: string;
+  nombre: string;
+  categoria: string;
+  descripcion: string;
+  unidad: string;
+  tarifa_base: string | null;
+  requiere_valoracion: boolean;
+}
+
+export type TipoSolicitud = "CITA" | "NUEVO_PEDIDO";
+export type EstadoSolicitud = "PENDIENTE" | "APROBADA" | "RECHAZADA";
+
+export interface Solicitud {
+  id: number;
+  tipo: TipoSolicitud;
+  descripcion: string;
+  fecha_preferida: string | null;
+  estado: EstadoSolicitud;
+  respuesta: string;
+  revisada_en: string | null;
+  creada_en: string;
+  tiene_foto: boolean;
+}
+
+export interface SolicitudPersonal extends Solicitud {
+  cliente_id: number;
+  cliente_nombre: string;
+  cliente_telefono: string | null;
+}
+
+export interface NuevaSolicitud {
+  tipo: TipoSolicitud;
+  descripcion: string;
+  fecha_preferida?: string;
+  foto?: File | null;
+}
+
+export interface AccesoPortal {
+  tiene_acceso: boolean;
+  correo: string | null;
+  contrasena_creada: boolean;
+  correo_enviado?: boolean;
+}
+
+/* --- Cliente ------------------------------------------------------------ */
+
+export async function obtenerPerfilCliente(): Promise<PerfilCliente> {
+  return (await api.get<PerfilCliente>("/portal/perfil/")).data;
+}
+
+export async function listarMisPedidos(
+  pagina = 1,
+): Promise<Pagina<PedidoPortal>> {
+  return (
+    await api.get<Pagina<PedidoPortal>>("/portal/pedidos/", {
+      params: { page: pagina },
+    })
+  ).data;
+}
+
+export async function obtenerMiPedido(
+  codigo: string,
+): Promise<PedidoPortalDetalle> {
+  return (
+    await api.get<PedidoPortalDetalle>(
+      `/portal/pedidos/${encodeURIComponent(codigo)}/`,
+    )
+  ).data;
+}
+
+export async function obtenerFotoMiPedido(
+  codigo: string,
+  fotoId: number,
+): Promise<Imagen> {
+  return (
+    await api.get<Imagen>(
+      `/portal/pedidos/${encodeURIComponent(codigo)}/fotos/${fotoId}/`,
+    )
+  ).data;
+}
+
+export async function obtenerCotizacion(codigo: string): Promise<Cotizacion> {
+  return (
+    await api.get<Cotizacion>(
+      `/portal/pedidos/${encodeURIComponent(codigo)}/cotizacion/`,
+    )
+  ).data;
+}
+
+export async function responderCotizacion(
+  codigo: string,
+  decision: DecisionCotizacion,
+  comentario: string,
+): Promise<Cotizacion> {
+  return (
+    await api.post<Cotizacion>(
+      `/portal/pedidos/${encodeURIComponent(codigo)}/cotizacion/respuesta/`,
+      { decision, comentario },
+    )
+  ).data;
+}
+
+export async function obtenerEstadoCuenta(
+  codigo: string,
+): Promise<EstadoCuenta> {
+  return (
+    await api.get<EstadoCuenta>(
+      `/portal/pedidos/${encodeURIComponent(codigo)}/pagos/`,
+    )
+  ).data;
+}
+
+export async function obtenerComprobante(
+  codigo: string,
+  pagoId: number,
+): Promise<Comprobante> {
+  return (
+    await api.get<Comprobante>(
+      `/portal/pedidos/${encodeURIComponent(codigo)}/pagos/${pagoId}/comprobante/`,
+    )
+  ).data;
+}
+
+export async function listarMisMedidas(): Promise<TomaMedidaPortal[]> {
+  return (await api.get<TomaMedidaPortal[]>("/portal/medidas/")).data;
+}
+
+/** Recorre todas las páginas del catálogo referencial. */
+export async function listarServiciosReferenciales(): Promise<
+  ServicioReferencial[]
+> {
+  const todos: ServicioReferencial[] = [];
+  for (let pagina = 1; pagina <= 50; pagina += 1) {
+    const { data } = await api.get<Pagina<ServicioReferencial>>(
+      "/portal/servicios/",
+      { params: { page: pagina } },
+    );
+    todos.push(...data.results);
+    if (!data.next) break;
+  }
+  return todos;
+}
+
+export async function listarMisSolicitudes(): Promise<Pagina<Solicitud>> {
+  return (await api.get<Pagina<Solicitud>>("/portal/solicitudes/")).data;
+}
+
+export async function crearSolicitud(
+  datos: NuevaSolicitud,
+): Promise<Solicitud> {
+  const formulario = new FormData();
+  formulario.append("tipo", datos.tipo);
+  formulario.append("descripcion", datos.descripcion);
+  if (datos.fecha_preferida)
+    formulario.append("fecha_preferida", datos.fecha_preferida);
+  if (datos.foto) formulario.append("foto", datos.foto);
+  return (await api.post<Solicitud>("/portal/solicitudes/", formulario)).data;
+}
+
+export async function obtenerFotoMiSolicitud(id: number): Promise<Imagen> {
+  return (await api.get<Imagen>(`/portal/solicitudes/${id}/foto/`)).data;
+}
+
+/** Envía el enlace de recuperación (responde igual exista o no el correo). */
+export async function solicitarRecuperacion(email: string): Promise<void> {
+  await api.post("/auth/recuperar-contrasena/", { email });
+}
+
+export async function restablecerContrasena(
+  uid: string,
+  token: string,
+  nuevaContrasena: string,
+): Promise<void> {
+  await api.post("/auth/restablecer-contrasena/", {
+    uid,
+    token,
+    nueva_contrasena: nuevaContrasena,
+  });
+}
+
+/* --- Personal del taller ------------------------------------------------ */
+
+export async function obtenerAccesoPortal(
+  clienteId: number,
+): Promise<AccesoPortal> {
+  return (await api.get<AccesoPortal>(`/clientes/${clienteId}/acceso-portal/`))
+    .data;
+}
+
+export async function darAccesoPortal(
+  clienteId: number,
+): Promise<AccesoPortal> {
+  return (await api.post<AccesoPortal>(`/clientes/${clienteId}/acceso-portal/`))
+    .data;
+}
+
+export async function quitarAccesoPortal(
+  clienteId: number,
+): Promise<AccesoPortal> {
+  return (
+    await api.delete<AccesoPortal>(`/clientes/${clienteId}/acceso-portal/`)
+  ).data;
+}
+
+export async function listarSolicitudesClientes(
+  estado?: EstadoSolicitud,
+): Promise<Pagina<SolicitudPersonal>> {
+  return (
+    await api.get<Pagina<SolicitudPersonal>>("/solicitudes-cliente/", {
+      params: estado ? { estado } : {},
+    })
+  ).data;
+}
+
+export async function obtenerFotoSolicitud(id: number): Promise<Imagen> {
+  return (await api.get<Imagen>(`/solicitudes-cliente/${id}/foto/`)).data;
+}
+
+export async function revisarSolicitud(
+  id: number,
+  decision: "APROBADA" | "RECHAZADA",
+  respuesta: string,
+): Promise<SolicitudPersonal> {
+  return (
+    await api.post<SolicitudPersonal>(`/solicitudes-cliente/${id}/revisar/`, {
+      decision,
+      respuesta,
+    })
+  ).data;
+}
+
+/** null cuando el cliente todavía no respondió (HTTP 204). */
+export async function obtenerRespuestaCotizacion(
+  codigo: string,
+): Promise<RespuestaCotizacion | null> {
+  const respuesta = await api.get<RespuestaCotizacion | "">(
+    `/pedidos/${encodeURIComponent(codigo)}/respuesta-cotizacion/`,
+  );
+  return respuesta.status === 204 || !respuesta.data ? null : respuesta.data;
+}

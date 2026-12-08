@@ -17,6 +17,7 @@ import type { Usuario } from "../api/auth";
 import TomaMedidasPedido from "./TomaMedidasPedido";
 import GestionConsumosPedido from "./GestionConsumosPedido";
 import PrendasTotalPedido from "./PrendasTotalPedido";
+import RespuestaCotizacionCliente from "../components/RespuestaCotizacionCliente";
 import AccionesPedidoRecepcion from "./AccionesPedidoRecepcion";
 import FotosPedido from "../components/FotosPedido";
 import { listarPagos, registrarPago, type Pago } from "../api/pagos";
@@ -759,7 +760,12 @@ export default function PedidosPage({ usuario }: { usuario: Usuario }) {
                     <dl className="fc-datos">
                       <div>
                         <dt>Cliente</dt>
-                        <dd>{seleccionado.cliente_nombre}</dd>
+                        <dd>
+                          {seleccionado.cliente_nombre}
+                          {seleccionado.cliente_genero
+                            ? ` · ${seleccionado.cliente_genero}`
+                            : ""}
+                        </dd>
                       </div>
                       <div>
                         <dt>Prenda · categoría</dt>
@@ -778,7 +784,20 @@ export default function PedidosPage({ usuario }: { usuario: Usuario }) {
                     <dl className="fc-datos">
                       <div>
                         <dt>Cliente</dt>
-                        <dd>{seleccionado.cliente_nombre}</dd>
+                        <dd>
+                          {seleccionado.cliente_nombre}
+                          {seleccionado.cliente_genero
+                            ? ` · ${seleccionado.cliente_genero}`
+                            : ""}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Prenda · categoría</dt>
+                        <dd>
+                          {seleccionado.prenda_nombre} ·{" "}
+                          {seleccionado.categoria_nombre ??
+                            seleccionado.categoria_codigo}
+                        </dd>
                       </div>
                       <div>
                         <dt>Costurera</dt>
@@ -827,6 +846,12 @@ export default function PedidosPage({ usuario }: { usuario: Usuario }) {
                     <p>No hay medidas registradas para esta prenda.</p>
                   )}
                 </section>
+                {puedeRegistrar && (
+                  <RespuestaCotizacionCliente
+                    codigo={seleccionado.codigo}
+                    totalCerrado={Boolean(seleccionado.total_cerrado_en)}
+                  />
+                )}
                 {puedeRegistrar && (
                   <PrendasTotalPedido
                     pedido={seleccionado}

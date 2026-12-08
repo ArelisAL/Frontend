@@ -1,3 +1,4 @@
+import AccesoPortalCliente from "../components/AccesoPortalCliente";
 import { useEffect, useState } from "react";
 import {
   crearCliente,
@@ -5,7 +6,9 @@ import {
   eliminarCliente,
   listarClientes,
   listarMedidasCliente,
+  GENEROS_CLIENTE,
   type Cliente,
+  type GeneroCliente,
   type Medida,
 } from "../api/clientes";
 import { extraerMensajeError } from "../api/errores";
@@ -32,10 +35,17 @@ export default function ClientesPage() {
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
   const [correo, setCorreo] = useState("");
-  const [edicion, setEdicion] = useState({
+  const [genero, setGenero] = useState<GeneroCliente | "">("");
+  const [edicion, setEdicion] = useState<{
+    nombre: string;
+    telefono: string;
+    correo: string;
+    genero: GeneroCliente | "";
+  }>({
     nombre: "",
     telefono: "",
     correo: "",
+    genero: "",
   });
   const [confirmandoBorrado, setConfirmandoBorrado] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -69,6 +79,7 @@ export default function ClientesPage() {
       nombre: cliente.nombre,
       telefono: cliente.telefono ?? "",
       correo: cliente.correo ?? "",
+      genero: cliente.genero ?? "",
     });
     setConfirmandoBorrado(false);
     setError(null);
@@ -87,12 +98,18 @@ export default function ClientesPage() {
     setError(null);
     setMensaje(null);
     try {
-      const creado = await crearCliente({ nombre, telefono, correo });
+      const creado = await crearCliente({
+        nombre,
+        telefono,
+        correo,
+        genero: genero || null,
+      });
       setClientes((actuales) => [creado, ...actuales]);
       setTotalClientes((total) => total + 1);
       setNombre("");
       setTelefono("");
       setCorreo("");
+      setGenero("");
       setMensaje("Cliente registrado.");
     } catch (e) {
       setError(extraerMensajeError(e));
@@ -106,7 +123,10 @@ export default function ClientesPage() {
     setMensaje(null);
     setGuardando(true);
     try {
-      const actualizado = await editarCliente(seleccionado, edicion);
+      const actualizado = await editarCliente(seleccionado, {
+        ...edicion,
+        genero: edicion.genero || null,
+      });
       setClientes((actuales) =>
         actuales.map((item) =>
           item.id === actualizado.id ? actualizado : item,
@@ -218,7 +238,11 @@ export default function ClientesPage() {
                   >
                     <td>
                       <strong className="d-block">{cliente.nombre}</strong>
-                      <small>{cliente.correo}</small>
+                      <small>
+                        {[cliente.genero_nombre, cliente.correo]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
                     </td>
                     <td>{cliente.telefono}</td>
                     <td>
@@ -308,6 +332,26 @@ export default function ClientesPage() {
                 onChange={(e) => setCorreo(e.target.value)}
               />
             </div>
+            <div>
+              <label className="form-label" htmlFor="genero">
+                Género
+              </label>
+              <select
+                id="genero"
+                className="form-select"
+                value={genero}
+                onChange={(e) =>
+                  setGenero(e.target.value as GeneroCliente | "")
+                }
+              >
+                <option value="">Sin indicar</option>
+                {GENEROS_CLIENTE.map((opcion) => (
+                  <option key={opcion.valor} value={opcion.valor}>
+                    {opcion.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
             <button className="btn btn-primary w-100">Guardar cliente</button>
           </form>
         </section>
@@ -376,6 +420,29 @@ export default function ClientesPage() {
                   />
                 </div>
               </div>
+              <div>
+                <label className="form-label" htmlFor="editar-genero">
+                  Género
+                </label>
+                <select
+                  id="editar-genero"
+                  className="form-select"
+                  value={edicion.genero}
+                  onChange={(e) =>
+                    setEdicion((actual) => ({
+                      ...actual,
+                      genero: e.target.value as GeneroCliente | "",
+                    }))
+                  }
+                >
+                  <option value="">Sin indicar</option>
+                  {GENEROS_CLIENTE.map((opcion) => (
+                    <option key={opcion.valor} value={opcion.valor}>
+                      {opcion.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div className="fc-form__acciones">
                 <button className="btn btn-primary" disabled={guardando}>
                   Guardar cambios
@@ -418,6 +485,7 @@ export default function ClientesPage() {
                 </div>
               </Aviso>
             )}
+            <AccesoPortalCliente clienteId={seleccionado} />
           </section>
           <section
             className="fc-card fc-card--lateral"
