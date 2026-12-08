@@ -159,8 +159,9 @@ export interface NuevaSolicitud {
 export interface AccesoPortal {
   tiene_acceso: boolean;
   correo: string | null;
-  contrasena_creada: boolean;
-  correo_enviado?: boolean;
+  /** El cliente ya tiene contraseña (temporal o propia); si no, entra con Google. */
+  tiene_contrasena: boolean;
+  debe_cambiar_contrasena: boolean;
 }
 
 /* --- Cliente ------------------------------------------------------------ */
@@ -292,6 +293,18 @@ export async function solicitarRecuperacion(email: string): Promise<void> {
   await api.post("/auth/recuperar-contrasena/", { email });
 }
 
+/** POST /api/v1/auth/google/recuperar-contrasena/ — nueva contraseña probando
+ * con Google que el correo es del cliente (sin correo de recuperación). */
+export async function recuperarConGoogle(
+  credential: string,
+  nuevaContrasena: string,
+): Promise<void> {
+  await api.post("/auth/google/recuperar-contrasena/", {
+    credential,
+    nueva_contrasena: nuevaContrasena,
+  });
+}
+
 export async function restablecerContrasena(
   uid: string,
   token: string,
@@ -313,11 +326,19 @@ export async function obtenerAccesoPortal(
     .data;
 }
 
+/** Crea o reactiva la cuenta del portal sin enviar correos. Con
+ * `passwordTemporal` además fija (o restablece) una contraseña temporal que el
+ * cliente debe cambiar en su primer ingreso. */
 export async function darAccesoPortal(
   clienteId: number,
+  passwordTemporal?: string,
 ): Promise<AccesoPortal> {
-  return (await api.post<AccesoPortal>(`/clientes/${clienteId}/acceso-portal/`))
-    .data;
+  return (
+    await api.post<AccesoPortal>(
+      `/clientes/${clienteId}/acceso-portal/`,
+      passwordTemporal ? { password_temporal: passwordTemporal } : {},
+    )
+  ).data;
 }
 
 export async function quitarAccesoPortal(

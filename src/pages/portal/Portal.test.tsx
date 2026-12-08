@@ -30,6 +30,7 @@ vi.mock("../../api/portal", () => ({
   obtenerFotoMiSolicitud: vi.fn(),
   crearSolicitud: vi.fn(),
   restablecerContrasena: vi.fn(),
+  recuperarConGoogle: vi.fn(),
   solicitarRecuperacion: vi.fn(),
 }));
 

@@ -14,7 +14,8 @@ vi.mock("../api/portal", () => ({
     Promise.resolve({
       tiene_acceso: false,
       correo: null,
-      contrasena_creada: false,
+      tiene_contrasena: false,
+      debe_cambiar_contrasena: false,
     }),
   ),
   darAccesoPortal: vi.fn(),
