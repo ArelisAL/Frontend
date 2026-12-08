@@ -10,6 +10,7 @@ import NavegacionLateral from "./components/NavegacionLateral";
 import LoginPage from "./pages/LoginPage";
 import PortalCliente from "./pages/portal/PortalCliente";
 import {
+  PortalCrearCuentaPage,
   PortalRecuperarPage,
   PortalRestablecerPage,
 } from "./pages/portal/PortalAccesoPages";
@@ -107,6 +108,8 @@ export default function App() {
   // Portal del cliente (07/12/2026): páginas públicas de acceso y espacio propio.
   if (!autenticado && ubicacion.pathname.startsWith("/portal/recuperar"))
     return <PortalRecuperarPage />;
+  if (!autenticado && ubicacion.pathname.startsWith("/portal/crear-cuenta"))
+    return <PortalCrearCuentaPage onAutenticado={setUsuario} />;
   if (
     !autenticado &&
     ubicacion.pathname.startsWith("/portal/restablecer-contrasena")

@@ -43,7 +43,25 @@ export async function login(credenciales: CredencialesLogin): Promise<Tokens> {
   return data;
 }
 
-/** POST /api/v1/auth/google/ — el Backend valida el ID token de Google. */
+/** Datos de «Crear cuenta» del portal (POST /api/v1/auth/registro/). */
+export interface DatosRegistroCliente {
+  nombre: string;
+  email: string;
+  password: string;
+}
+
+/** POST /api/v1/auth/registro/ — el cliente crea su propia cuenta y entra. */
+export async function registrarCliente(
+  datos: DatosRegistroCliente,
+): Promise<Tokens> {
+  const { data } = await api.post<Tokens>("/auth/registro/", datos);
+  guardarTokenAcceso(data.access);
+  guardarTokenRefresh(data.refresh);
+  return data;
+}
+
+/** POST /api/v1/auth/google/ — solo clientes: el Backend valida el ID token de
+ * Google y, si el cliente aún no tiene cuenta, se la crea. */
 export async function loginConGoogle(credential: string): Promise<Tokens> {
   const { data } = await api.post<Tokens>("/auth/google/", { credential });
   guardarTokenAcceso(data.access);

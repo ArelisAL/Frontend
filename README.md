@@ -22,10 +22,10 @@ VITE_GOOGLE_CLIENT_ID=tu-client-id-web.apps.googleusercontent.com
 
 Las variables `VITE_*` quedan visibles en el navegador: nunca se ponen secretos en ellas.
 Para Google, crea un OAuth Client ID de tipo aplicación web y autoriza como
-orígenes JavaScript los dominios HTTPS de Frontend y AdminWeb, además de los
-puertos locales 5173 y 5174 para desarrollo. Configura el Client ID (no un
-secreto) en ambos frontends y en `GOOGLE_OAUTH_CLIENT_ID` del Backend. Google
-solo permite el acceso a cuentas Fran-Costuras ya creadas con correo verificado.
+orígenes JavaScript el dominio HTTPS del Frontend y el puerto local 5173.
+Configura el Client ID (no un secreto) aquí y en `GOOGLE_OAUTH_CLIENT_ID` del
+Backend. Google es solo para clientes del portal (botón visible únicamente con el
+perfil Cliente y en «Crear cuenta»); el personal entra con correo y contraseña.
 
 ## Instalar y correr
 

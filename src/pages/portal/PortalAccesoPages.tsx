@@ -1,6 +1,13 @@
 import { GoogleLogin } from "@react-oauth/google";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  cerrarSesion,
+  loginConGoogle,
+  obtenerUsuarioActual,
+  registrarCliente,
+  type Usuario,
+} from "../../api/auth";
 import { extraerMensajeError } from "../../api/errores";
 import {
   recuperarConGoogle,
@@ -13,9 +20,11 @@ import Aviso from "../../components/Aviso";
 function TarjetaAcceso({
   titulo,
   children,
+  pie,
 }: {
   titulo: string;
   children: ReactNode;
+  pie?: string;
 }) {
   return (
     <main className="fc-portal__acceso">
@@ -29,7 +38,13 @@ function TarjetaAcceso({
         </h1>
         {children}
         <p className="mt-3 mb-0">
-          <Link to="/portal/ingresar">Volver a iniciar sesión</Link>
+          {pie ? (
+            <>
+              {pie} <Link to="/portal/ingresar">Iniciar sesión</Link>
+            </>
+          ) : (
+            <Link to="/portal/ingresar">Volver a iniciar sesión</Link>
+          )}
         </p>
       </section>
     </main>
@@ -300,6 +315,155 @@ export function PortalRestablecerPage() {
           </button>
         </form>
       )}
+    </TarjetaAcceso>
+  );
+}
+
+/* «Crear cuenta» del portal (pedido de Arelis, 08/12/2026): el cliente crea su
+ * propia cuenta con correo y contraseña, o con Google (solo clientes). Si el
+ * taller ya registró su correo en una ficha, la API pide entrar con Google
+ * (correo verificado) para ligarla sin exponer datos de otra persona. */
+export function PortalCrearCuentaPage({
+  onAutenticado,
+}: {
+  onAutenticado: (usuario: Usuario) => void;
+}) {
+  const navigate = useNavigate();
+  const conGoogle = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+  const [nombre, setNombre] = useState("");
+  const [email, setEmail] = useState("");
+  const [clave, setClave] = useState("");
+  const [confirmacion, setConfirmacion] = useState("");
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function entrar(crear: () => Promise<unknown>) {
+    setCargando(true);
+    setError(null);
+    try {
+      await crear();
+      const usuario = await obtenerUsuarioActual();
+      if (usuario.rol !== "cliente") {
+        await cerrarSesion();
+        throw new Error(
+          "El acceso con Google es solo para clientes. El personal del taller entra con su correo y contraseña.",
+        );
+      }
+      onAutenticado(usuario);
+      navigate("/portal", { replace: true });
+    } catch (e) {
+      setError(extraerMensajeError(e));
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (clave !== confirmacion) {
+      setError("Las dos contraseñas no coinciden.");
+      return;
+    }
+    void entrar(() =>
+      registrarCliente({ nombre: nombre.trim(), email, password: clave }),
+    );
+  }
+
+  return (
+    <TarjetaAcceso titulo="Crear mi cuenta" pie="¿Ya tienes cuenta?">
+      <p className="text-muted small">
+        Sigue tus pedidos, revisa tus medidas y pide cotizaciones desde tu
+        espacio de cliente.
+      </p>
+      {conGoogle && (
+        <>
+          <div className="auth-google mb-3">
+            <GoogleLogin
+              onSuccess={({ credential }) =>
+                credential
+                  ? void entrar(() => loginConGoogle(credential))
+                  : setError("Google no devolvió una credencial válida.")
+              }
+              onError={() =>
+                setError("No se pudo continuar con Google. Inténtalo de nuevo.")
+              }
+              text="signup_with"
+              shape="pill"
+            />
+          </div>
+          <div className="auth-divider">
+            <span>o con tu correo</span>
+          </div>
+        </>
+      )}
+      <form onSubmit={enviar}>
+        <label htmlFor="registro-nombre" className="form-label">
+          Nombre completo
+        </label>
+        <input
+          id="registro-nombre"
+          className="form-control mb-3"
+          required
+          maxLength={100}
+          autoComplete="name"
+          value={nombre}
+          onChange={(e) => setNombre(e.target.value)}
+          disabled={cargando}
+        />
+        <label htmlFor="registro-correo" className="form-label">
+          Correo electrónico
+        </label>
+        <input
+          id="registro-correo"
+          type="email"
+          className="form-control mb-3"
+          required
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          disabled={cargando}
+        />
+        <label htmlFor="registro-clave" className="form-label">
+          Contraseña (mínimo 10 caracteres)
+        </label>
+        <input
+          id="registro-clave"
+          type="password"
+          className="form-control mb-3"
+          required
+          minLength={10}
+          autoComplete="new-password"
+          value={clave}
+          onChange={(e) => setClave(e.target.value)}
+          disabled={cargando}
+        />
+        <label htmlFor="registro-confirmar" className="form-label">
+          Repite la contraseña
+        </label>
+        <input
+          id="registro-confirmar"
+          type="password"
+          className="form-control mb-3"
+          required
+          minLength={10}
+          autoComplete="new-password"
+          value={confirmacion}
+          onChange={(e) => setConfirmacion(e.target.value)}
+          disabled={cargando}
+        />
+        {error && (
+          <Aviso tono="error" role="alert">
+            {error}
+          </Aviso>
+        )}
+        <button
+          type="submit"
+          className="btn fc-btn-morado w-100"
+          disabled={cargando}
+        >
+          {cargando ? "Creando tu cuenta…" : "Crear cuenta"}
+        </button>
+      </form>
     </TarjetaAcceso>
   );
 }

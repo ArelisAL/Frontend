@@ -267,7 +267,9 @@ export default function LoginPage({
           )}
         </form>
 
-        {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
+        {/* Google es solo para clientes (08/12/2026): el personal del taller
+            entra únicamente con su correo y contraseña. */}
+        {rol === "cliente" && import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
           <>
             <div className="auth-divider">
               <span>o continúa con</span>
@@ -290,10 +292,17 @@ export default function LoginPage({
           </>
         ) : null}
 
-        <div className="auth-footnote">
-          <span aria-hidden="true">♧</span> Acceso privado para el equipo
-          Fran-Costuras
-        </div>
+        {rol === "cliente" ? (
+          <p className="auth-session-note mt-3 mb-0">
+            ¿Aún no tienes cuenta?{" "}
+            <Link to="/portal/crear-cuenta">Crear cuenta</Link>
+          </p>
+        ) : (
+          <div className="auth-footnote">
+            <span aria-hidden="true">♧</span> Acceso privado para el equipo
+            Fran-Costuras
+          </div>
+        )}
         {sesionActiva() && (
           <p className="auth-session-note" role="status">
             Ya tienes una sesión activa.

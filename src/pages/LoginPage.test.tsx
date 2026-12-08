@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import LoginPage from "./LoginPage";
 import { cerrarSesion, login, obtenerUsuarioActual } from "../api/auth";
@@ -11,6 +11,9 @@ vi.mock("../api/auth", () => ({
   cerrarSesion: vi.fn(),
   obtenerUsuarioActual: vi.fn(),
   sesionActiva: vi.fn(() => false),
+}));
+vi.mock("@react-oauth/google", () => ({
+  GoogleLogin: () => <button type="button">Continuar con Google</button>,
 }));
 const mockNavigate = vi.hoisted(() => vi.fn());
 vi.mock("react-router-dom", async (importOriginal) => {
@@ -142,5 +145,44 @@ describe("LoginPage (DERCAS §4, SEG: mensajes de la API)", () => {
     expect(
       await screen.findByText("Credenciales inválidos"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("LoginPage: Google y «Crear cuenta» solo para clientes (08/12/2026)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "cliente-ficticio");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(["administradora", "recepcionista", "costurera"])(
+    "el perfil %s no ve Google ni Crear cuenta",
+    async (perfil) => {
+      renderLogin();
+      await userEvent.selectOptions(
+        screen.getByLabelText(/¿Cómo ingresas\?/i),
+        perfil,
+      );
+      expect(
+        screen.queryByRole("button", { name: /Continuar con Google/i }),
+      ).toBeNull();
+      expect(screen.queryByRole("link", { name: "Crear cuenta" })).toBeNull();
+      expect(screen.getByText(/Acceso privado para el equipo/)).toBeVisible();
+    },
+  );
+
+  it("el perfil Cliente ve Google y el enlace para crear su cuenta", async () => {
+    renderLogin();
+    await userEvent.selectOptions(
+      screen.getByLabelText(/¿Cómo ingresas\?/i),
+      "cliente",
+    );
+    expect(
+      screen.getByRole("button", { name: /Continuar con Google/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute(
+      "href",
+      "/portal/crear-cuenta",
+    );
   });
 });
