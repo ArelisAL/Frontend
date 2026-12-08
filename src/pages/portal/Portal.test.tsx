@@ -26,6 +26,8 @@ vi.mock("../../api/portal", () => ({
   obtenerFotoMiPedido: vi.fn(),
   responderCotizacion: vi.fn(),
   listarMisSolicitudes: vi.fn(),
+  listarServiciosReferenciales: vi.fn(() => Promise.resolve([])),
+  obtenerFotoMiSolicitud: vi.fn(),
   crearSolicitud: vi.fn(),
   restablecerContrasena: vi.fn(),
   solicitarRecuperacion: vi.fn(),
@@ -176,12 +178,17 @@ describe("Portal del cliente", () => {
       revisada_en: null,
       creada_en: "2026-12-07T10:00:00Z",
       tiene_foto: false,
+      fotos: [],
+      servicio: null,
+      servicio_nombre: null,
+      monto_cotizado: null,
     });
     enRuta(
       <PortalSolicitudesPage />,
       "/portal/solicitudes",
       "/portal/solicitudes",
     );
+    await userEvent.click(screen.getByLabelText(/Una cita/));
     await userEvent.type(
       screen.getByLabelText("Cuéntanos qué necesitas"),
       "Tomar medidas",
@@ -195,6 +202,59 @@ describe("Portal del cliente", () => {
     expect(
       await screen.findByText(/Recibimos tu solicitud/),
     ).toBeInTheDocument();
+  });
+
+  it("pide cotización: exige imagen y envía las imágenes del diseño", async () => {
+    vi.mocked(listarMisSolicitudes).mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    });
+    vi.mocked(crearSolicitud).mockResolvedValueOnce({
+      id: 2,
+      tipo: "COTIZACION",
+      descripcion: "Vestido lila",
+      fecha_preferida: null,
+      estado: "PENDIENTE",
+      respuesta: "",
+      revisada_en: null,
+      creada_en: "2026-12-08T10:00:00Z",
+      tiene_foto: true,
+      fotos: [{ id: 1, creada_en: "2026-12-08T10:00:00Z" }],
+      servicio: null,
+      servicio_nombre: null,
+      monto_cotizado: null,
+    });
+    enRuta(
+      <PortalSolicitudesPage />,
+      "/portal/solicitudes",
+      "/portal/solicitudes",
+    );
+    await userEvent.type(
+      screen.getByLabelText(/Describe el diseño/),
+      "Vestido lila",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Enviar para cotizar" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Adjunta al menos una imagen",
+    );
+    expect(crearSolicitud).not.toHaveBeenCalled();
+
+    const imagen = new File(["x"], "diseno.jpg", { type: "image/jpeg" });
+    await userEvent.upload(
+      screen.getByLabelText(/Imágenes del diseño/),
+      imagen,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Enviar para cotizar" }),
+    );
+    expect(crearSolicitud).toHaveBeenCalledWith(
+      expect.objectContaining({ tipo: "COTIZACION", fotos: [imagen] }),
+    );
+    expect(await screen.findByText(/Enviamos tu diseño/)).toBeInTheDocument();
   });
 
   it("crea la contraseña con el enlace del correo", async () => {

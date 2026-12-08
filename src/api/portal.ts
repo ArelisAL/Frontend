@@ -121,7 +121,7 @@ export interface ServicioReferencial {
   requiere_valoracion: boolean;
 }
 
-export type TipoSolicitud = "CITA" | "NUEVO_PEDIDO";
+export type TipoSolicitud = "CITA" | "NUEVO_PEDIDO" | "COTIZACION";
 export type EstadoSolicitud = "PENDIENTE" | "APROBADA" | "RECHAZADA";
 
 export interface Solicitud {
@@ -134,6 +134,11 @@ export interface Solicitud {
   revisada_en: string | null;
   creada_en: string;
   tiene_foto: boolean;
+  fotos: { id: number; creada_en: string }[];
+  servicio: number | null;
+  servicio_nombre: string | null;
+  /** Lo escribe recepción al aprobar una solicitud de cotización. */
+  monto_cotizado: string | null;
 }
 
 export interface SolicitudPersonal extends Solicitud {
@@ -146,7 +151,9 @@ export interface NuevaSolicitud {
   tipo: TipoSolicitud;
   descripcion: string;
   fecha_preferida?: string;
-  foto?: File | null;
+  servicio?: number | null;
+  /** Hasta 5 imágenes JPG, PNG o WebP de 2 MB (la API lo valida). */
+  fotos?: File[];
 }
 
 export interface AccesoPortal {
@@ -267,12 +274,17 @@ export async function crearSolicitud(
   formulario.append("descripcion", datos.descripcion);
   if (datos.fecha_preferida)
     formulario.append("fecha_preferida", datos.fecha_preferida);
-  if (datos.foto) formulario.append("foto", datos.foto);
+  if (datos.servicio) formulario.append("servicio", String(datos.servicio));
+  for (const foto of datos.fotos ?? []) formulario.append("fotos", foto);
   return (await api.post<Solicitud>("/portal/solicitudes/", formulario)).data;
 }
 
-export async function obtenerFotoMiSolicitud(id: number): Promise<Imagen> {
-  return (await api.get<Imagen>(`/portal/solicitudes/${id}/foto/`)).data;
+export async function obtenerFotoMiSolicitud(
+  id: number,
+  fotoId: number,
+): Promise<Imagen> {
+  return (await api.get<Imagen>(`/portal/solicitudes/${id}/fotos/${fotoId}/`))
+    .data;
 }
 
 /** Envía el enlace de recuperación (responde igual exista o no el correo). */
@@ -318,27 +330,37 @@ export async function quitarAccesoPortal(
 
 export async function listarSolicitudesClientes(
   estado?: EstadoSolicitud,
+  tipo?: TipoSolicitud,
 ): Promise<Pagina<SolicitudPersonal>> {
+  const params: Record<string, string> = {};
+  if (estado) params.estado = estado;
+  if (tipo) params.tipo = tipo;
   return (
     await api.get<Pagina<SolicitudPersonal>>("/solicitudes-cliente/", {
-      params: estado ? { estado } : {},
+      params,
     })
   ).data;
 }
 
-export async function obtenerFotoSolicitud(id: number): Promise<Imagen> {
-  return (await api.get<Imagen>(`/solicitudes-cliente/${id}/foto/`)).data;
+export async function obtenerFotoSolicitud(
+  id: number,
+  fotoId: number,
+): Promise<Imagen> {
+  return (await api.get<Imagen>(`/solicitudes-cliente/${id}/fotos/${fotoId}/`))
+    .data;
 }
 
 export async function revisarSolicitud(
   id: number,
   decision: "APROBADA" | "RECHAZADA",
   respuesta: string,
+  montoCotizado?: string,
 ): Promise<SolicitudPersonal> {
   return (
     await api.post<SolicitudPersonal>(`/solicitudes-cliente/${id}/revisar/`, {
       decision,
       respuesta,
+      ...(montoCotizado ? { monto_cotizado: montoCotizado } : {}),
     })
   ).data;
 }

@@ -295,3 +295,34 @@
     border: none;
   }
 }
+
+/* Solicitud de cotización con imágenes del diseño (08/12/2026) */
+.fc-portal__vistas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.fc-portal__vistas li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.fc-portal__miniatura {
+  width: 88px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--fc-lila);
+}
+
+.fc-portal__miniatura--grande {
+  width: 140px;
+  height: 140px;
+}
+
+.fc-portal__cotizado {
+  color: var(--fc-titulo);
+}
